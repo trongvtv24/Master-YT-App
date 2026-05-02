@@ -1,3 +1,0 @@
-# GitNexus 1.6.3 parser fails on these large PyQt modules.
-ui_tabs/tab_keyword_research.py
-ui_tabs/download_workers.py

@@ -33,6 +33,7 @@ venv.bak/
 # Project specific
 data/*.db
 .gitnexus/
+.tools/
 temp_subs/
 *.spec
 *.log

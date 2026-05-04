@@ -390,6 +390,7 @@ class KeywordResearchTab(QWidget):
         self.main_window = main_window
         self.search_thread = None
         self.videos_data = [] 
+        self.current_results_type = None
         self.excluded_categories = []
         self.exclude_category_checkboxes = [] 
         
@@ -545,10 +546,21 @@ class KeywordResearchTab(QWidget):
         self.table_videos.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table_videos.customContextMenuRequested.connect(self._video_table_context_menu)
         results_layout.addWidget(self.table_videos)
+        downloader_actions_layout = QHBoxLayout()
+        downloader_actions_layout.addStretch()
+        self.btn_send_selected_to_downloader = QPushButton("Gửi URL đã chọn sang Tab 4")
+        self.btn_send_selected_to_downloader.clicked.connect(self._send_selected_video_urls_to_downloader)
+        self.btn_send_selected_to_downloader.setEnabled(False)
+        downloader_actions_layout.addWidget(self.btn_send_selected_to_downloader)
+        self.btn_send_all_to_downloader = QPushButton("Gửi toàn bộ URL sang Tab 4")
+        self.btn_send_all_to_downloader.clicked.connect(self._send_all_video_urls_to_downloader)
+        self.btn_send_all_to_downloader.setEnabled(False)
+        downloader_actions_layout.addWidget(self.btn_send_all_to_downloader)
         self.btn_export_videos = QPushButton("Xuất kết quả ra Excel")
         self.btn_export_videos.clicked.connect(self._export_videos_to_excel)
         self.btn_export_videos.setEnabled(False)
-        results_layout.addWidget(self.btn_export_videos, alignment=Qt.AlignmentFlag.AlignRight)
+        downloader_actions_layout.addWidget(self.btn_export_videos)
+        results_layout.addLayout(downloader_actions_layout)
         results_group.setLayout(results_layout)
         layout.addWidget(results_group)
 
@@ -644,6 +656,7 @@ class KeywordResearchTab(QWidget):
             self.table_videos.setRowCount(0)
             self.btn_export_videos.setEnabled(False)
             self.filter_group.setVisible(False)
+        self._update_downloader_push_buttons()
 
     def _setup_video_table_headers(self):
         self.table_videos.setColumnCount(14)
@@ -721,6 +734,7 @@ class KeywordResearchTab(QWidget):
 
         self.table_videos.setRowCount(0)
         self.videos_data = []
+        self.current_results_type = None
         self.btn_export_videos.setEnabled(False)
         self.filter_group.setVisible(False)
 
@@ -769,6 +783,7 @@ class KeywordResearchTab(QWidget):
 
         self.table_videos.setRowCount(0)
         self.videos_data = []
+        self.current_results_type = None
         self.btn_export_videos.setEnabled(False)
         self.filter_group.setVisible(False) 
 
@@ -798,6 +813,7 @@ class KeywordResearchTab(QWidget):
 
     def _on_videos_fetched(self, videos_list):
         self.videos_data = videos_list
+        self.current_results_type = "Video"
         self.main_window.hide_progress_dialog()
         
         if not videos_list:
@@ -816,6 +832,7 @@ class KeywordResearchTab(QWidget):
 
     def _on_channels_fetched(self, channels_list):
         self.videos_data = channels_list
+        self.current_results_type = "Kênh"
         self.main_window.hide_progress_dialog()
 
         if not channels_list:
@@ -930,6 +947,7 @@ class KeywordResearchTab(QWidget):
 
         self.table_videos.resizeRowsToContents()
         self.table_videos.setSortingEnabled(True)
+        self._update_downloader_push_buttons()
 
     def _populate_channel_table(self, channels_list):
         self._setup_channel_table_headers()
@@ -973,6 +991,7 @@ class KeywordResearchTab(QWidget):
 
         self.table_videos.resizeRowsToContents()
         self.table_videos.setSortingEnabled(True)
+        self._update_downloader_push_buttons()
 
     def _apply_results_filter(self):
         if not self.videos_data:
@@ -1044,6 +1063,51 @@ class KeywordResearchTab(QWidget):
         else:
             self._populate_channel_table(self.videos_data)
         self.main_window.statusBar().showMessage("Đã xóa bộ lọc.", 3000)
+
+    def _collect_displayed_video_urls(self):
+        if self.current_results_type != "Video":
+            return []
+        return self._collect_video_urls_from_rows(range(self.table_videos.rowCount()))
+
+    def _collect_selected_video_urls(self):
+        if self.current_results_type != "Video":
+            return []
+        selection = self.table_videos.selectionModel()
+        rows = sorted({index.row() for index in selection.selectedRows()}) if selection else []
+        return self._collect_video_urls_from_rows(rows)
+
+    def _collect_video_urls_from_rows(self, rows):
+        urls = []
+        for row in rows:
+            item = self.table_videos.item(row, 1)
+            if item:
+                url = item.text().strip()
+                if url.startswith("http://") or url.startswith("https://"):
+                    urls.append(url)
+        return list(dict.fromkeys(urls))
+
+    def _update_downloader_push_buttons(self):
+        can_send = (
+            self.current_results_type == "Video"
+            and self.table_videos.rowCount() > 0
+            and not self.main_window.is_operation_running
+        )
+        self.btn_send_selected_to_downloader.setEnabled(can_send)
+        self.btn_send_all_to_downloader.setEnabled(can_send)
+
+    def _send_selected_video_urls_to_downloader(self):
+        urls = self._collect_selected_video_urls()
+        if not urls:
+            QMessageBox.information(self.main_window, "Không có URL", "Vui lòng chọn ít nhất một URL video.")
+            return
+        self.main_window.send_urls_to_downloader(urls, "Tab 2")
+
+    def _send_all_video_urls_to_downloader(self):
+        urls = self._collect_displayed_video_urls()
+        if not urls:
+            QMessageBox.information(self.main_window, "Không có URL", "Không có URL video nào để gửi.")
+            return
+        self.main_window.send_urls_to_downloader(urls, "Tab 2")
 
     def _video_table_context_menu(self, pos):
         selected_item = self.table_videos.itemAt(pos)
@@ -1207,3 +1271,4 @@ class KeywordResearchTab(QWidget):
         self.btn_search.setEnabled(enabled)
         has_data = self.table_videos.rowCount() > 0
         self.btn_export_videos.setEnabled(enabled and has_data)
+        self._update_downloader_push_buttons()

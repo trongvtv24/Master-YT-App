@@ -108,6 +108,37 @@ class RegressionChecks(unittest.TestCase):
         self.assertIn("self.main_window.set_operation_running_status(True", text)
         self.assertIn("self.main_window.set_operation_running_status(False", text)
 
+    def test_downloader_accepts_urls_from_other_tabs(self):
+        text = (ROOT / "ui_tabs/tab_downloader.py").read_text(encoding="utf-8")
+
+        self.assertIn("def add_urls_from_external_source", text)
+        self.assertIn("self.url_text_edit.setPlainText", text)
+        self.assertIn("added_urls", text)
+        self.assertIn("duplicate_count", text)
+
+    def test_main_window_routes_video_urls_to_downloader(self):
+        text = (ROOT / "main_app.py").read_text(encoding="utf-8")
+
+        self.assertIn("def send_urls_to_downloader", text)
+        self.assertIn("self.downloader_tab.add_urls_from_external_source", text)
+        self.assertIn("self.tabs.setCurrentWidget(self.downloader_tab)", text)
+
+    def test_keyword_and_channel_tabs_can_push_urls_to_downloader(self):
+        keyword_text = (ROOT / "ui_tabs/tab_keyword_research.py").read_text(encoding="utf-8")
+        channel_text = (ROOT / "ui_tabs/tab_channel_research.py").read_text(encoding="utf-8")
+
+        self.assertIn("btn_send_selected_to_downloader", keyword_text)
+        self.assertIn("btn_send_all_to_downloader", keyword_text)
+        self.assertIn("_collect_displayed_video_urls", keyword_text)
+        self.assertIn("_send_selected_video_urls_to_downloader", keyword_text)
+        self.assertIn("self.main_window.send_urls_to_downloader", keyword_text)
+
+        self.assertIn("btn_send_selected_to_downloader", channel_text)
+        self.assertIn("btn_send_all_to_downloader", channel_text)
+        self.assertIn("_collect_displayed_video_urls", channel_text)
+        self.assertIn("_send_selected_video_urls_to_downloader", channel_text)
+        self.assertIn("self.main_window.send_urls_to_downloader", channel_text)
+
 
 if __name__ == "__main__":
     unittest.main()

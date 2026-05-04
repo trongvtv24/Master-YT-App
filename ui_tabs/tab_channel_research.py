@@ -333,6 +333,18 @@ class ChannelResearchTab(QWidget):
         self.table_channel_videos.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table_channel_videos.customContextMenuRequested.connect(self._channel_video_table_context_menu)
         results_layout.addWidget(self.table_channel_videos)
+        downloader_actions_layout = QHBoxLayout()
+        downloader_actions_layout.addStretch()
+        self.btn_send_selected_to_downloader = QPushButton("Gửi URL đã chọn sang Tab 4")
+        self.btn_send_selected_to_downloader.setFont(QFont("Arial", 10))
+        self.btn_send_selected_to_downloader.clicked.connect(self._send_selected_video_urls_to_downloader)
+        self.btn_send_selected_to_downloader.setEnabled(False)
+        downloader_actions_layout.addWidget(self.btn_send_selected_to_downloader)
+        self.btn_send_all_to_downloader = QPushButton("Gửi toàn bộ URL sang Tab 4")
+        self.btn_send_all_to_downloader.setFont(QFont("Arial", 10))
+        self.btn_send_all_to_downloader.clicked.connect(self._send_all_video_urls_to_downloader)
+        self.btn_send_all_to_downloader.setEnabled(False)
+        downloader_actions_layout.addWidget(self.btn_send_all_to_downloader)
 
         self.btn_export_channel_videos = QPushButton("Xuất kết quả ra Excel")
         self.btn_export_channel_videos.setFont(QFont("Arial", 10))
@@ -340,7 +352,8 @@ class ChannelResearchTab(QWidget):
         self.btn_export_channel_videos.setFixedWidth(150)
         self.btn_export_channel_videos.clicked.connect(self._export_channel_videos_to_excel)
         self.btn_export_channel_videos.setEnabled(False)
-        results_layout.addWidget(self.btn_export_channel_videos, alignment=Qt.AlignmentFlag.AlignRight)
+        downloader_actions_layout.addWidget(self.btn_export_channel_videos)
+        results_layout.addLayout(downloader_actions_layout)
         results_group.setLayout(results_layout)
         layout.addWidget(results_group, 1)
 
@@ -452,6 +465,7 @@ class ChannelResearchTab(QWidget):
         total_videos_to_process = sum(len(v) for v in self.channel_videos_data.values())
         if total_videos_to_process == 0:
             self.table_channel_videos.setRowCount(0)
+            self._update_downloader_push_buttons()
             return
 
         self.main_window.show_progress_dialog("Đang áp dụng bộ lọc...", 0)
@@ -489,6 +503,7 @@ class ChannelResearchTab(QWidget):
         
         self.table_channel_videos.setSortingEnabled(True)
         self.main_window.hide_progress_dialog()
+        self._update_downloader_push_buttons()
         self.main_window.statusBar().showMessage(f"Đã lọc và hiển thị {self.table_channel_videos.rowCount()} kết quả.", 5000)
 
     def _append_to_table(self, channel_name, videos_list):
@@ -541,6 +556,44 @@ class ChannelResearchTab(QWidget):
             self.table_channel_videos.setCellWidget(table_row, 8, btn_open)
 
         self.table_channel_videos.resizeRowsToContents()
+        self._update_downloader_push_buttons()
+
+    def _collect_displayed_video_urls(self):
+        return self._collect_video_urls_from_rows(range(self.table_channel_videos.rowCount()))
+
+    def _collect_selected_video_urls(self):
+        selection = self.table_channel_videos.selectionModel()
+        rows = sorted({index.row() for index in selection.selectedRows()}) if selection else []
+        return self._collect_video_urls_from_rows(rows)
+
+    def _collect_video_urls_from_rows(self, rows):
+        urls = []
+        for row in rows:
+            item = self.table_channel_videos.item(row, 7)
+            if item:
+                url = item.text().strip()
+                if url.startswith("http://") or url.startswith("https://"):
+                    urls.append(url)
+        return list(dict.fromkeys(urls))
+
+    def _update_downloader_push_buttons(self):
+        can_send = self.table_channel_videos.rowCount() > 0 and not self.main_window.is_operation_running
+        self.btn_send_selected_to_downloader.setEnabled(can_send)
+        self.btn_send_all_to_downloader.setEnabled(can_send)
+
+    def _send_selected_video_urls_to_downloader(self):
+        urls = self._collect_selected_video_urls()
+        if not urls:
+            QMessageBox.information(self.main_window, "Không có URL", "Vui lòng chọn ít nhất một URL video.")
+            return
+        self.main_window.send_urls_to_downloader(urls, "Tab 5")
+
+    def _send_all_video_urls_to_downloader(self):
+        urls = self._collect_displayed_video_urls()
+        if not urls:
+            QMessageBox.information(self.main_window, "Không có URL", "Không có URL video nào để gửi.")
+            return
+        self.main_window.send_urls_to_downloader(urls, "Tab 5")
 
     def _handle_table_cell_click(self, row, column):
         if column == 7:
@@ -635,3 +688,4 @@ class ChannelResearchTab(QWidget):
         self.btn_analyze_channel.setEnabled(enabled)
         self.btn_apply_filters.setEnabled(enabled)
         self.btn_export_channel_videos.setEnabled(enabled and self.table_channel_videos.rowCount() > 0)
+        self._update_downloader_push_buttons()

@@ -333,6 +333,25 @@ class YouTubeToolApp(QMainWindow):
             QApplication.clipboard().setText(text)
             self.statusBar().showMessage(f"Đã sao chép: {text[:50]}...", 3000)
 
+    def send_urls_to_downloader(self, urls, source_label=""):
+        if not hasattr(self, "downloader_tab"):
+            QMessageBox.warning(self, "Chưa sẵn sàng", "Tab tải chưa được khởi tạo.")
+            return
+
+        result = self.downloader_tab.add_urls_from_external_source(urls, source_label)
+        self.tabs.setCurrentWidget(self.downloader_tab)
+
+        added = result.get("added", 0)
+        duplicates = result.get("duplicates", 0)
+        invalid = result.get("invalid", 0)
+        message = f"Đã chuyển {added} URL sang Tab 4."
+        if duplicates or invalid:
+            message += f" Bỏ qua {duplicates} URL trùng, {invalid} URL không hợp lệ."
+        self.statusBar().showMessage(message, 5000)
+
+        if added == 0:
+            QMessageBox.information(self, "Không có URL mới", message)
+
     def update_ytdlp_library(self):
         """Chạy lệnh pip install --upgrade yt-dlp để cập nhật thư viện lõi."""
         if getattr(sys, 'frozen', False):

@@ -34,6 +34,7 @@ venv.bak/
 data/*.db
 .gitnexus/
 .tools/
+undefined/
 temp_subs/
 *.spec
 *.log

@@ -224,6 +224,42 @@ class DownloaderTab(QWidget):
         urls = list(dict.fromkeys(urls))
         return urls
 
+    def add_urls_from_external_source(self, urls, source_label=""):
+        existing_urls = [
+            line.strip()
+            for line in self.url_text_edit.toPlainText().splitlines()
+            if line.strip()
+        ]
+        seen_urls = set(existing_urls)
+        added_urls = []
+        duplicate_count = 0
+        invalid_count = 0
+
+        for raw_url in urls or []:
+            url = str(raw_url).strip()
+            if not url or not (url.startswith("http://") or url.startswith("https://")):
+                invalid_count += 1
+                continue
+            if url in seen_urls:
+                duplicate_count += 1
+                continue
+            seen_urls.add(url)
+            added_urls.append(url)
+
+        merged_urls = existing_urls + added_urls
+        self.url_text_edit.setPlainText("\n".join(merged_urls))
+
+        if added_urls:
+            label = f" từ {source_label}" if source_label else ""
+            self._log_activity(f"Đã thêm {len(added_urls)} URL{label}.")
+
+        return {
+            "added": len(added_urls),
+            "duplicates": duplicate_count,
+            "invalid": invalid_count,
+            "total": len(merged_urls),
+        }
+
     def _update_ui_state(self, is_running):
         self.is_downloading_tab6 = is_running
         self.btn_download_media.setEnabled(not is_running)

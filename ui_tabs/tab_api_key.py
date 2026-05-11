@@ -234,8 +234,6 @@ class ApiKeyTab(QWidget):
         # Chỉ test key đầu tiên để valid
         first_key = current_text.split('\n')[0].strip()
 
-        self.main_window.is_operation_running = True
-        self.main_window.update_button_states() # Cập nhật trạng thái các nút trên toàn cục
         self.lbl_api_key_status.setText("Trạng thái Key: Đang kiểm tra...")
         self.main_window.statusBar().showMessage("Đang kiểm tra API Key...")
 
@@ -248,6 +246,7 @@ class ApiKeyTab(QWidget):
         self.api_key_test_thread.test_result.connect(self._on_api_key_test_result)
         # Kết nối finished với handler chung trong main_app
         self.api_key_test_thread.finished.connect(self.main_window.on_worker_thread_finished)
+        self.main_window.worker_started(self.api_key_test_thread, "Kiểm tra API Key")
         self.api_key_test_thread.start()
         # Kích hoạt progress dialog (nếu cần cho tác vụ test key, thường thì không cần vì nhanh)
         # self.main_window.show_progress_dialog("Đang kiểm tra API Key...", True)

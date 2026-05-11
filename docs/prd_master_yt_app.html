@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PRD - Master-YT-App</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1f2937;
+      --muted: #5f6b7a;
+      --line: #d9dee7;
+      --soft: #f5f7fb;
+      --brand: #0f766e;
+      --accent: #1d4ed8;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --ok: #047857;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--ink);
+      background: #ffffff;
+      line-height: 1.55;
+    }
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 24px 64px;
+    }
+    header {
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+    }
+    h1, h2, h3, h4 { line-height: 1.25; margin: 0 0 12px; }
+    h1 { font-size: 34px; color: #0f172a; }
+    h2 {
+      font-size: 24px;
+      margin-top: 34px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    h3 { font-size: 19px; margin-top: 22px; color: #111827; }
+    h4 { font-size: 16px; margin-top: 18px; }
+    p { margin: 0 0 12px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: Consolas, Monaco, monospace;
+      background: #eef2f7;
+      border: 1px solid #dde4ee;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    pre {
+      background: #0f172a;
+      color: #e5e7eb;
+      padding: 14px 16px;
+      border-radius: 6px;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 18px;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 9px 10px;
+      vertical-align: top;
+    }
+    th {
+      background: #eef4f8;
+      text-align: left;
+      color: #0f172a;
+    }
+    ul, ol { margin: 8px 0 16px 24px; padding: 0; }
+    li { margin: 6px 0; }
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .meta div, .note, .flow, .decision, .risk {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--soft);
+      padding: 12px;
+    }
+    .meta strong { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; }
+    .toc {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 26px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 16px 18px;
+    }
+    .toc a { display: block; padding: 3px 0; }
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      margin-left: 6px;
+    }
+    .ok { color: var(--ok); font-weight: 700; }
+    .warn { color: var(--warn); font-weight: 700; }
+    .danger { color: var(--danger); font-weight: 700; }
+    .flow {
+      background: #fbfdff;
+      margin: 10px 0 18px;
+    }
+    .flow ol { margin-bottom: 0; }
+    .decision { border-left: 4px solid var(--brand); background: #f0fdfa; }
+    .risk { border-left: 4px solid var(--warn); background: #fffbeb; }
+    .small { color: var(--muted); font-size: 13px; }
+    @media (max-width: 820px) {
+      .meta, .toc { grid-template-columns: 1fr; }
+      .page { padding: 22px 14px 48px; }
+      h1 { font-size: 27px; }
+    }
+    @media print {
+      body { background: #fff; }
+      .page { max-width: none; padding: 12mm; }
+      a { color: inherit; }
+      h2 { page-break-after: avoid; }
+      table, .flow, .note, .risk, .decision { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>Product Requirements Document - Master-YT-App</h1>
+      <p><strong>San pham:</strong> YouTube Research Tool V6.4 Premium. <strong>Nen tang:</strong> Python desktop app voi giao dien PyQt6.</p>
+      <p class="small">Tai lieu nay duoc lap tu README, <code>main_app.py</code>, <code>services/api_manager.py</code>, cac module trong <code>ui_tabs/</code>, <code>utils.py</code>, <code>requirements.txt</code> va cac bao cao hien co trong <code>docs/</code>. Noi dung chi mo ta nhung gi da kiem chung trong ma nguon hien tai.</p>
+      <div class="meta">
+        <div><strong>Ngay tao</strong>02/05/2026</div>
+        <div><strong>Trang thai</strong>PRD hien trang san pham</div>
+        <div><strong>Doi tuong dung</strong>Content researcher, SEO YouTube, creator, analyst</div>
+        <div><strong>Pham vi</strong>Desktop app nghien cuu, tai du lieu va xuat file</div>
+      </div>
+    </header>
+
+    <section id="toc">
+      <h2>Muc Luc</h2>
+      <nav class="toc">
+        <a href="#summary">1. Tong quan san pham</a>
+        <a href="#goals">2. Muc tieu va ngoai pham vi</a>
+        <a href="#personas">3. Nguoi dung va use case</a>
+        <a href="#architecture">4. Kien truc va module</a>
+        <a href="#logic">5. Luong logic tong the</a>
+        <a href="#features">6. Yeu cau chuc nang theo tab</a>
+        <a href="#usage">7. Huong dan su dung</a>
+        <a href="#data">8. Du lieu, xuat file va luu cau hinh</a>
+        <a href="#errors">9. Xu ly loi va trang thai</a>
+        <a href="#nonfunctional">10. Yeu cau phi chuc nang</a>
+        <a href="#dependencies">11. Phu thuoc ky thuat</a>
+        <a href="#open-items">12. Rui ro va viec can lam tiep</a>
+      </nav>
+    </section>
+
+    <section id="summary">
+      <h2>1. Tong Quan San Pham</h2>
+      <p><strong>Master-YT-App</strong> la cong cu desktop ho tro nghien cuu YouTube: quan ly YouTube API key, tim video/kênh theo tu khoa, lay goi y keyword, tai video/audio/comment/subtitle, lay danh sach video cua kênh va phan tich chi so kênh.</p>
+      <p>Ung dung duoc to chuc theo 6 tab chinh trong <code>YouTubeToolApp</code>. Cac tac vu dai chay bang <code>QThread</code> hoac <code>QRunnable</code> de cap nhat tien trinh va tranh khoa giao dien khi goi API hoac <code>yt-dlp</code>.</p>
+      <div class="decision">
+        <strong>Dinh vi san pham:</strong> day la cong cu nghien cuu va thu thap du lieu YouTube cho nguoi lam noi dung, khong phai he thong backend multi-user hay dashboard web.
+      </div>
+    </section>
+
+    <section id="goals">
+      <h2>2. Muc Tieu Va Ngoai Pham Vi</h2>
+      <h3>Muc tieu</h3>
+      <ul>
+        <li>Cho phep nguoi dung luu va kiem tra nhieu YouTube Data API key.</li>
+        <li>Tu dong xoay API key khi gap loi quota trong cac call qua <code>YouTubeService</code>.</li>
+        <li>Tim kiem video/kênh theo keyword, quoc gia, ngon ngu, danh muc, ngay dang va thoi luong.</li>
+        <li>Tai video/audio, binh luan va phu de bang <code>yt-dlp</code>.</li>
+        <li>Xuat ket qua nghien cuu sang Excel, CSV hoac TXT tuy tinh nang.</li>
+        <li>Hien thi tien trinh, log hoat dong va thong bao loi cho nguoi dung desktop.</li>
+      </ul>
+      <h3>Ngoai pham vi hien tai</h3>
+      <ul>
+        <li>Khong co backend server, tai khoan nguoi dung hay phan quyen multi-user.</li>
+        <li>Khong co scheduler tu dong chay dinh ky.</li>
+        <li>Khong co test suite UI end-to-end trong repo hien tai.</li>
+        <li><code>ai_service.py</code> ton tai trong repo nhung chua duoc module UI nao import, nen khong dua vao luong su dung chinh.</li>
+      </ul>
+    </section>
+
+    <section id="personas">
+      <h2>3. Nguoi Dung Va Use Case</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Nhom nguoi dung</th>
+            <th>Nhu cau chinh</th>
+            <th>Tinh nang lien quan</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Content creator</td>
+            <td>Tim y tuong video, xem keyword, tai script/comment de phan tich.</td>
+            <td>Keyword Research, Suggestions, Downloader, Channel Video Fetcher</td>
+          </tr>
+          <tr>
+            <td>SEO YouTube</td>
+            <td>Loc video theo view, comment, thoi gian dang, danh muc va tu khoa.</td>
+            <td>Keyword Research, Channel Video Fetcher, Excel export</td>
+          </tr>
+          <tr>
+            <td>Competitor analyst</td>
+            <td>So sanh nhieu kênh theo subscribers, so video, tong view, ngay tao.</td>
+            <td>Channel Analyzer</td>
+          </tr>
+          <tr>
+            <td>Research operator</td>
+            <td>Thu thap video/audio/comment/subtitle hang loat va theo doi loi.</td>
+            <td>Downloader, Activity Log, failed URL list</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="architecture">
+      <h2>4. Kien Truc Va Module</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Thanh phan</th>
+            <th>File</th>
+            <th>Trach nhiem</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Main Window</td>
+            <td><code>main_app.py</code></td>
+            <td>Khoi tao app PyQt6, tabs, QSettings, system tray, progress dialog, theme, global cancel va load danh muc video.</td>
+          </tr>
+          <tr>
+            <td>API Key</td>
+            <td><code>ui_tabs/tab_api_key.py</code></td>
+            <td>Nhap, an/hien, luu, xoa va test API key dau tien trong danh sach.</td>
+          </tr>
+          <tr>
+            <td>Keyword Research</td>
+            <td><code>ui_tabs/tab_keyword_research.py</code></td>
+            <td>Tim video/kênh, loc ket qua, hien thi bang va xuat Excel.</td>
+          </tr>
+          <tr>
+            <td>Suggestions</td>
+            <td><code>ui_tabs/tab_suggestions.py</code></td>
+            <td>Goi endpoint suggestion cua Google/YouTube bang <code>requests</code>, hien thi va xuat Excel.</td>
+          </tr>
+          <tr>
+            <td>Downloader UI</td>
+            <td><code>ui_tabs/tab_downloader.py</code></td>
+            <td>Nhap URL, chon dinh dang/chat luong, dieu khien download, hien activity log, xuat comment.</td>
+          </tr>
+          <tr>
+            <td>Downloader Workers</td>
+            <td><code>ui_tabs/download_workers.py</code></td>
+            <td>Worker tai media, comment, subtitle bang <code>yt-dlp</code>; loc comment; doi subtitle sang TXT.</td>
+          </tr>
+          <tr>
+            <td>Channel Video Fetcher</td>
+            <td><code>ui_tabs/tab_channel_research.py</code></td>
+            <td>Phan giai channel ID, lay uploads playlist, lay chi tiet video, loc va xuat Excel.</td>
+          </tr>
+          <tr>
+            <td>Channel Analyzer</td>
+            <td><code>ui_tabs/tab_channel_analyzer.py</code></td>
+            <td>Phan tich nhieu URL kênh theo batch, lay statistics/topicDetails, xuat Excel.</td>
+          </tr>
+          <tr>
+            <td>API Service</td>
+            <td><code>services/api_manager.py</code></td>
+            <td>Singleton API key manager va wrapper YouTube Data API co rotation khi quota exceeded.</td>
+          </tr>
+          <tr>
+            <td>Utils</td>
+            <td><code>utils.py</code></td>
+            <td>Trich video/channel ID, format ngay/so/thoi luong, dung <code>yt-dlp</code> de phan giai URL kênh.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>So do phu thuoc logic</h3>
+      <pre>main_app.py
+  -> config.py, logging_config.py, utils.py
+  -> ui_tabs/*
+  -> services/api_manager.py
+
+ui_tabs/tab_keyword_research.py
+  -> YouTubeService.search_videos()
+  -> YouTubeService.get_video_details()
+  -> YouTubeService.get_channel_details()
+  -> openpyxl export
+
+ui_tabs/tab_downloader.py
+  -> DownloadMediaThread / DownloadCommentsThread / DownloadSubtitlesThread
+  -> yt-dlp
+  -> CSV/TXT export
+
+ui_tabs/tab_channel_research.py
+  -> extract_channel_id_yt_dlp()
+  -> YouTubeService.get_channel_details()
+  -> YouTubeService.get_playlist_items()
+  -> YouTubeService.get_video_details()
+
+ui_tabs/tab_channel_analyzer.py
+  -> extract_channel_id_yt_dlp()
+  -> YouTubeService.get_channel_details()
+  -> pandas + openpyxl export</pre>
+    </section>
+
+    <section id="logic">
+      <h2>5. Luong Logic Tong The</h2>
+      <h3>Khoi dong ung dung</h3>
+      <div class="flow">
+        <ol>
+          <li><code>setup_logging()</code> tao log file trong <code>~/YouTubeResearchTool/logs/app_YYYYMMDD.log</code>.</li>
+          <li><code>QApplication</code> va <code>YouTubeToolApp</code> duoc khoi tao.</li>
+          <li>Doc <code>theme</code> va <code>youtube_api_key</code> tu <code>QSettings(MyCompany, YouTubeResearchTool)</code>.</li>
+          <li>Tao 6 tab chuc nang va progress dialog dung chung.</li>
+          <li>Neu da co API key, app goi YouTube Data API de tai danh muc video theo region US, VN, GB.</li>
+          <li>Ap dung stylesheet <code>resources/styles.qss</code> hoac <code>resources/light_theme.qss</code>.</li>
+        </ol>
+      </div>
+
+      <h3>Quan ly tac vu dai</h3>
+      <div class="flow">
+        <ol>
+          <li>Khi bat dau tac vu, tab set <code>is_operation_running</code> hoac goi <code>worker_started()</code>.</li>
+          <li>Main window khoa cac nut tren cac tab bang <code>update_button_states()</code>.</li>
+          <li>Worker phat signal tien trinh, loi, ket qua ve UI.</li>
+          <li>Khi worker ket thuc, <code>on_worker_thread_finished()</code> reset trang thai, dong progress dialog va mo lai cac nut.</li>
+          <li>Nut huy goi <code>requestInterruption()</code> neu worker ho tro.</li>
+        </ol>
+      </div>
+
+      <h3>Rotation API key</h3>
+      <div class="flow">
+        <ol>
+          <li>Chuoi API key moi dong mot key duoc tach trong <code>APIKeyManager.set_api_keys()</code>.</li>
+          <li><code>YouTubeService</code> tao request voi key hien tai.</li>
+          <li>Neu gap HTTP 403 co noi dung <code>quotaExceeded</code> hoac <code>dailyLimitExceeded</code>, service doi sang key tiep theo.</li>
+          <li>So lan thu toi da bang so key hien co; neu tat ca that bai, nem exception het quota.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>6. Yeu Cau Chuc Nang Theo Tab</h2>
+
+      <h3>6.1 Tab 1 - API Key Management <span class="tag">Required</span></h3>
+      <p><strong>Muc dich:</strong> cau hinh API key cho cac tinh nang dung YouTube Data API.</p>
+      <h4>Input</h4>
+      <ul>
+        <li>Danh sach API key, moi key mot dong.</li>
+      </ul>
+      <h4>Logic</h4>
+      <div class="flow">
+        <ol>
+          <li>Nguoi dung bam hien/an de chuyen giua masked text va key that.</li>
+          <li>Bam <strong>Luu Key</strong>: app luu chuoi key vao <code>QSettings</code>.</li>
+          <li>Bam <strong>Kiem tra Key</strong>: app chi test key dau tien bang <code>videos().list(part='id', id='dQw4w9WgXcQ')</code>.</li>
+          <li>Neu test thanh cong, app tu dong luu danh sach key hien tai va phat signal reload danh muc video.</li>
+          <li>Neu loi 400/403, app hien thong bao key invalid hoac quota exceeded.</li>
+        </ol>
+      </div>
+      <h4>Output</h4>
+      <ul>
+        <li>Trang thai key tren label.</li>
+        <li>API key da luu trong QSettings.</li>
+      </ul>
+
+      <h3>6.2 Tab 2 - Keyword Research <span class="tag">Core</span></h3>
+      <p><strong>Muc dich:</strong> tim video hoac kênh theo keyword va loc ket qua de phuc vu nghien cuu noi dung.</p>
+      <h4>Input chung</h4>
+      <ul>
+        <li>Tu khoa tim kiem.</li>
+        <li>Loai tim: Video hoac Kênh.</li>
+        <li>Quoc gia tu <code>YOUTUBE_REGION_LANGUAGE_MAP</code>.</li>
+        <li>Sap xep: relevance, date, viewCount.</li>
+      </ul>
+      <h4>Luong tim video</h4>
+      <div class="flow">
+        <ol>
+          <li>Tao <code>SearchVideosThread</code> voi keyword, region, language, order, category, ngay dang, shorts/min duration, excluded categories.</li>
+          <li>Goi <code>search().list(type='video')</code> theo batch toi da 50 item moi request cho den gioi han hien tai la 500 ket qua.</li>
+          <li>Lay danh sach video ID va channel ID.</li>
+          <li>Goi <code>channels().list(part='snippet,statistics')</code> de lay thong tin kênh.</li>
+          <li>Goi <code>videos().list(part='snippet,statistics,contentDetails')</code> de lay view, comment, duration, category, tags.</li>
+          <li>Loc shorts, thoi luong toi thieu va danh muc bi loai tru.</li>
+          <li>Hien bang ket qua va cho phep loc them theo view, sub, comment, ngay.</li>
+        </ol>
+      </div>
+      <h4>Luong tim kênh</h4>
+      <div class="flow">
+        <ol>
+          <li>Tao <code>SearchChannelsThread</code> voi keyword, region, order va gioi han sub/video neu co.</li>
+          <li>Goi <code>search().list(type='channel')</code> de lay channel ID.</li>
+          <li>Goi <code>channels().list(part='snippet,statistics')</code> de lay ten, mo ta, subscriber, video count, view count, ngay tao.</li>
+          <li>Loc theo so sub toi da va so video toi da.</li>
+          <li>Hien bang kênh va cho xuat Excel.</li>
+        </ol>
+      </div>
+      <h4>Output</h4>
+      <ul>
+        <li>Bang ket qua video hoac kênh.</li>
+        <li>Excel export tu noi dung bang hien tai.</li>
+        <li>URL video/kênh co the click de mo ngoai trinh duyet.</li>
+      </ul>
+
+      <h3>6.3 Tab 3 - Keyword Suggestions <span class="tag">Core</span></h3>
+      <p><strong>Muc dich:</strong> lay keyword goi y tu endpoint autocomplete cua Google/YouTube.</p>
+      <h4>Input</h4>
+      <ul>
+        <li>Seed keyword.</li>
+        <li>Quoc gia/ngon ngu tu map cau hinh.</li>
+      </ul>
+      <h4>Logic</h4>
+      <div class="flow">
+        <ol>
+          <li>Tao params <code>client=firefox</code>, <code>ds=yt</code>, <code>q=seed_keyword</code>, kem <code>gl</code> va <code>hl</code> neu co.</li>
+          <li>Goi <code>http://suggestqueries.google.com/complete/search</code> bang <code>requests.Session()</code> voi timeout 10 giay.</li>
+          <li>Parse JSON tra ve; danh sach goi y nam o phan tu thu hai neu dung format.</li>
+          <li>Hien danh sach tren <code>QListWidget</code>.</li>
+        </ol>
+      </div>
+      <h4>Output</h4>
+      <ul>
+        <li>Danh sach keyword goi y.</li>
+        <li>Excel file gom mot cot keyword.</li>
+      </ul>
+
+      <h3>6.4 Tab 4 - Downloader: Video, Audio, Comment, Script <span class="tag">Core</span></h3>
+      <p><strong>Muc dich:</strong> tai tai nguyen tu YouTube URL hoac playlist, gom media, comment va subtitle/script.</p>
+      <h4>Input</h4>
+      <ul>
+        <li>Mot hoac nhieu URL YouTube, moi URL mot dong.</li>
+        <li>Thu muc luu file.</li>
+        <li>Chat luong video: best, 1440p, 1080p, 720p, 480p, 360p.</li>
+        <li>Dinh dang: mp4, mkv, mp3, m4a, wav.</li>
+        <li>Tuy chon loc comment: bat/tat loc, loai bo uploader, so tu toi thieu, include keywords, exclude keywords, exclude authors.</li>
+      </ul>
+      <h4>Luong tai media</h4>
+      <div class="flow">
+        <ol>
+          <li>Kiem tra FFmpeg qua PATH va cac duong dan pho bien.</li>
+          <li>Tao <code>DownloadMediaThread</code> voi URL, save dir, quality, format va audio-only flag.</li>
+          <li><code>yt-dlp</code> lay info truoc voi <code>extract_flat='in_playlist'</code>.</li>
+          <li>Neu la playlist, xu ly toi da <code>MAX_PLAYLIST_ENTRIES = 50</code> entry.</li>
+          <li>Neu audio-only, dung postprocessor <code>FFmpegExtractAudio</code>.</li>
+          <li>Neu video, chon bestvideo+bestaudio theo chieu cao toi da va merge sang format chon.</li>
+          <li>Phat activity log, failed URL list va task finished message.</li>
+        </ol>
+      </div>
+      <h4>Luong tai comment</h4>
+      <div class="flow">
+        <ol>
+          <li>Tao <code>DownloadCommentsThread</code> voi URL va filter options.</li>
+          <li><code>yt-dlp</code> chay voi <code>getcomments=True</code>.</li>
+          <li>Comment duoc loc theo uploader, author keyword, min words, include/exclude keyword.</li>
+          <li>Comment dat dieu kien duoc dua vao bang 4 cot: tac gia, noi dung, like, reply.</li>
+          <li>Co the xuat CSV day du hoac TXT chi gom noi dung moi dong bat dau bang dau gach ngang.</li>
+        </ol>
+      </div>
+      <h4>Luong tai subtitle/script</h4>
+      <div class="flow">
+        <ol>
+          <li>Tao <code>DownloadSubtitlesThread</code> voi URL va save dir.</li>
+          <li><code>yt-dlp</code> chay voi <code>writesubtitles=True</code>, <code>writeautomaticsub=True</code>, lang <code>vi</code> va <code>en</code>.</li>
+          <li>Subtitle VTT/SRT duoc doc, loai bo timestamp/tag HTML va ghi ra TXT.</li>
+          <li>File subtitle tam duoc xoa sau khi convert neu co the.</li>
+        </ol>
+      </div>
+
+      <h3>6.5 Tab 5 - Lay Video Cua Kênh <span class="tag">Core</span></h3>
+      <p><strong>Muc dich:</strong> nhap URL/ID kênh, lay danh sach video upload cua kênh, loc theo performance va xuat Excel.</p>
+      <h4>Input</h4>
+      <ul>
+        <li>URL hoac ID kênh, moi dong mot kênh. Ho tro ID bat dau bang <code>UC</code> va URL/handle co the phan giai bang <code>yt-dlp</code>.</li>
+        <li>Bo loc: luot xem toi thieu, binh luan toi thieu, thoi luong toi thieu tinh bang phut.</li>
+      </ul>
+      <h4>Logic</h4>
+      <div class="flow">
+        <ol>
+          <li>Voi moi input, dung <code>extract_channel_id_yt_dlp()</code> de lay channel ID.</li>
+          <li>Goi <code>channels().list(part='snippet,contentDetails')</code> de lay uploads playlist ID.</li>
+          <li>Goi <code>playlistItems().list()</code> theo trang de lay video IDs.</li>
+          <li>Goi <code>videos().list(part='snippet,statistics,contentDetails')</code> theo batch 50 video.</li>
+          <li>Map category ID sang ten danh muc da load tu app.</li>
+          <li>Loc video theo view, comment va duration.</li>
+          <li>Hien bang gom ten kênh, tieu de, view, comment, ngay dang, duration, category, URL va nut mo.</li>
+        </ol>
+      </div>
+      <h4>Output</h4>
+      <ul>
+        <li>Bang video da loc.</li>
+        <li>Excel file co hyperlink cho URL video.</li>
+      </ul>
+
+      <h3>6.6 Tab 6 - Phan Tich Chi So Kênh <span class="tag">Beta trong handover</span></h3>
+      <p><strong>Muc dich:</strong> phan tich nhieu kênh de so sanh subscriber, video count, view count, ngay tao, quoc gia va topic category.</p>
+      <h4>Input</h4>
+      <ul>
+        <li>Danh sach URL kênh YouTube, moi URL mot dong.</li>
+      </ul>
+      <h4>Logic</h4>
+      <div class="flow">
+        <ol>
+          <li>Validate URL bang regex co ho tro <code>youtube.com</code>, <code>youtu.be</code>, <code>channel/</code>, <code>user/</code>, <code>@</code>, <code>c/</code>.</li>
+          <li>Dung <code>extract_channel_id_yt_dlp()</code> de lay channel ID.</li>
+          <li>Xu ly theo batch toi da 50 kênh bang <code>QThreadPool</code> va <code>QRunnable</code>.</li>
+          <li>Goi <code>channels().list(part='snippet,statistics,topicDetails')</code>.</li>
+          <li>Chuyen statistics sang so nguyen, topicCategories sang ten category ngan.</li>
+          <li>Hien bang 9 cot va cho click URL de mo ngoai.</li>
+        </ol>
+      </div>
+      <h4>Output</h4>
+      <ul>
+        <li>Bang chi so kênh.</li>
+        <li>Excel file tao bang <code>pandas</code>, sau do them hyperlink bang <code>openpyxl</code>.</li>
+      </ul>
+    </section>
+
+    <section id="usage">
+      <h2>7. Huong Dan Su Dung</h2>
+      <h3>7.1 Cai dat va chay app</h3>
+      <ol>
+        <li>Cai Python 3.8 tro len.</li>
+        <li>Mo terminal tai thu muc du an.</li>
+        <li>Chay <code>pip install -r requirements.txt</code>.</li>
+        <li>Chay <code>python main_app.py</code>.</li>
+      </ol>
+      <pre>pip install -r requirements.txt
+python main_app.py</pre>
+
+      <h3>7.2 Cau hinh API key</h3>
+      <ol>
+        <li>Mo Tab 1 - API Key.</li>
+        <li>Bam <strong>Hien</strong> neu can sua danh sach key.</li>
+        <li>Dan moi API key tren mot dong.</li>
+        <li>Bam <strong>Kiem tra Key</strong> de test key dau tien; hoac bam <strong>Luu Key</strong> de luu truc tiep.</li>
+        <li>Sau khi key hop le, app se reload danh muc video cho Tab 2.</li>
+      </ol>
+
+      <h3>7.3 Tim video theo keyword</h3>
+      <ol>
+        <li>Mo Tab 2.</li>
+        <li>Chon loai <strong>Video</strong>.</li>
+        <li>Nhap keyword, chon quoc gia, sap xep, danh muc, ngay dang, thoi luong hoac Shorts neu can.</li>
+        <li>Bam <strong>Tim kiem</strong>.</li>
+        <li>Sau khi co ket qua, dung bo loc view/sub/comment/ngay neu can.</li>
+        <li>Bam <strong>Xuat ket qua ra Excel</strong> de luu bang hien tai.</li>
+      </ol>
+
+      <h3>7.4 Tim kênh theo keyword</h3>
+      <ol>
+        <li>Mo Tab 2.</li>
+        <li>Chon loai <strong>Kênh</strong>.</li>
+        <li>Nhap keyword, chon quoc gia, sap xep, gioi han so sub/toi da so video neu can.</li>
+        <li>Bam <strong>Tim kiem</strong>.</li>
+        <li>Click URL kênh de mo ngoai hoac xuat Excel.</li>
+      </ol>
+
+      <h3>7.5 Lay keyword goi y</h3>
+      <ol>
+        <li>Mo Tab 3.</li>
+        <li>Nhap seed keyword.</li>
+        <li>Chon quoc gia/ngon ngu.</li>
+        <li>Bam <strong>Lay goi y</strong>.</li>
+        <li>Bam <strong>Xuat goi y ra Excel</strong> neu can luu.</li>
+      </ol>
+
+      <h3>7.6 Tai video/audio</h3>
+      <ol>
+        <li>Mo Tab 4.</li>
+        <li>Dan URL video hoac playlist, moi URL mot dong.</li>
+        <li>Chon thu muc luu, chat luong va dinh dang.</li>
+        <li>Neu chon mp3/m4a/wav, app se dung audio-only mode.</li>
+        <li>Bam <strong>Tai Video/Audio</strong>.</li>
+        <li>Theo doi Activity Log, failed URLs va thong bao hoan tat.</li>
+      </ol>
+
+      <h3>7.7 Tai va xuat comment</h3>
+      <ol>
+        <li>Mo Tab 4, dan URL video/playlist.</li>
+        <li>Bat bo loc neu can, cau hinh min words, include/exclude keywords va exclude authors.</li>
+        <li>Bam <strong>Tai Binh luan</strong>.</li>
+        <li>Khi bang comment co du lieu, bam <strong>Xuat ket qua ra CSV</strong> hoac <strong>Xuat ra TXT</strong>.</li>
+      </ol>
+
+      <h3>7.8 Tai phu de/script</h3>
+      <ol>
+        <li>Mo Tab 4, dan URL video/playlist.</li>
+        <li>Chon thu muc luu.</li>
+        <li>Bam <strong>Tai Phu de (.txt)</strong>.</li>
+        <li>App se uu tien subtitle/auto-sub vi hoac en va convert thanh TXT.</li>
+      </ol>
+
+      <h3>7.9 Lay video cua kênh</h3>
+      <ol>
+        <li>Mo Tab 5.</li>
+        <li>Nhap URL/ID kênh, moi dong mot kênh.</li>
+        <li>Bam <strong>Phan tich Kênh</strong>.</li>
+        <li>Nhap bo loc view/comment/duration neu can va bam <strong>Ap dung Bo loc</strong>.</li>
+        <li>Click URL video de mo ngoai hoac xuat Excel.</li>
+      </ol>
+
+      <h3>7.10 Phan tich chi so kênh</h3>
+      <ol>
+        <li>Mo Tab 6.</li>
+        <li>Nhap danh sach URL kênh.</li>
+        <li>Bam <strong>Phan tich Kênh</strong>.</li>
+        <li>Doc bang chi so: subscribers, so video, tong view, ngay tao, quoc gia, danh muc.</li>
+        <li>Bam <strong>Xuat Excel</strong> de luu file.</li>
+      </ol>
+    </section>
+
+    <section id="data">
+      <h2>8. Du Lieu, Xuat File Va Luu Cau Hinh</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Loai du lieu</th>
+            <th>Nguon</th>
+            <th>Noi luu / Output</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>API key</td>
+            <td>Nguoi dung nhap trong Tab 1</td>
+            <td><code>QSettings(MyCompany, YouTubeResearchTool)</code>, key <code>youtube_api_key</code></td>
+          </tr>
+          <tr>
+            <td>Theme</td>
+            <td>Menu cong cu</td>
+            <td><code>QSettings</code>, key <code>theme</code></td>
+          </tr>
+          <tr>
+            <td>Danh muc bi loai tru</td>
+            <td>Tab 2</td>
+            <td><code>QSettings(YouTubeResearchTool, KeywordResearchTab)</code>, key <code>excluded_categories</code></td>
+          </tr>
+          <tr>
+            <td>Keyword/video/kênh results</td>
+            <td>YouTube Data API</td>
+            <td>Bang UI va Excel <code>.xlsx</code></td>
+          </tr>
+          <tr>
+            <td>Suggestions</td>
+            <td>Google suggestqueries endpoint</td>
+            <td>List UI va Excel <code>.xlsx</code></td>
+          </tr>
+          <tr>
+            <td>Media files</td>
+            <td><code>yt-dlp</code></td>
+            <td>Thu muc nguoi dung chon, ten file duoc sanitize</td>
+          </tr>
+          <tr>
+            <td>Comments</td>
+            <td><code>yt-dlp getcomments</code></td>
+            <td>Bang UI, CSV <code>utf-8-sig</code>, TXT <code>utf-8</code></td>
+          </tr>
+          <tr>
+            <td>Subtitle/script</td>
+            <td><code>yt-dlp writesubtitles/writeautomaticsub</code></td>
+            <td>TXT da loai bo timestamp/tag</td>
+          </tr>
+          <tr>
+            <td>Logs</td>
+            <td>Python logging</td>
+            <td><code>~/YouTubeResearchTool/logs/app_YYYYMMDD.log</code></td>
+          </tr>
+          <tr>
+            <td>SQLite cache</td>
+            <td><code>db_cache.py</code></td>
+            <td><code>data/cache.db</code>; module ton tai nhung khong thay duoc import trong luong UI chinh hien tai.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="errors">
+      <h2>9. Xu Ly Loi Va Trang Thai</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Tinh huong</th>
+            <th>Xu ly hien tai</th>
+            <th>Thong bao/anh huong</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Thieu API key</td>
+            <td>Chan cac tinh nang can API va dieu huong ve Tab 1 neu can.</td>
+            <td>Hien warning yeu cau cau hinh API key.</td>
+          </tr>
+          <tr>
+            <td>API key invalid</td>
+            <td>Parse <code>HttpError</code> 400/403 trong worker test key.</td>
+            <td>Thong bao key khong hop le hoac loi API.</td>
+          </tr>
+          <tr>
+            <td>Het quota</td>
+            <td><code>YouTubeService</code> rotate key neu loi co <code>quotaExceeded</code>/<code>dailyLimitExceeded</code>.</td>
+            <td>Neu tat ca key het quota, hien loi cho nguoi dung.</td>
+          </tr>
+          <tr>
+            <td>Khong co FFmpeg</td>
+            <td>Tab Downloader check truoc khi tai media.</td>
+            <td>Canh bao va cho nguoi dung chon tiep tuc hoac huy.</td>
+          </tr>
+          <tr>
+            <td>URL khong hop le</td>
+            <td>Tab 4 chi lay URL bat dau bang http/https; Tab 6 validate bang regex; Tab 5 dung <code>yt-dlp</code> de phan giai.</td>
+            <td>Bo qua hoac them ket qua loi tuy tab.</td>
+          </tr>
+          <tr>
+            <td>Download loi</td>
+            <td>Worker bat <code>yt_dlp.utils.DownloadError</code> va exception chung.</td>
+            <td>Ghi Activity Log, phat failed URL list, tiep tuc URL tiep theo neu co.</td>
+          </tr>
+          <tr>
+            <td>Nguoi dung huy tac vu</td>
+            <td>Goi <code>requestInterruption()</code> va/hoac set cancel event.</td>
+            <td>Progress dialog hien dang huy, worker dung o cac checkpoint.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="nonfunctional">
+      <h2>10. Yeu Cau Phi Chuc Nang</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Nhom</th>
+            <th>Yeu cau</th>
+            <th>Trang thai theo code</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Hieu nang UI</td>
+            <td>Tac vu API/download khong nen chay truc tiep tren UI thread.</td>
+            <td>Da dung <code>QThread</code>/<code>QRunnable</code> cho cac tac vu dai.</td>
+          </tr>
+          <tr>
+            <td>Do tin cay API</td>
+            <td>Ho tro nhieu API key va rotation khi het quota.</td>
+            <td>Co trong <code>services/api_manager.py</code>.</td>
+          </tr>
+          <tr>
+            <td>Quan sat loi</td>
+            <td>Can log file de debug sau khi dong goi exe.</td>
+            <td>Co <code>logging_config.py</code>, ghi file theo ngay.</td>
+          </tr>
+          <tr>
+            <td>Offline output</td>
+            <td>File export phai mo duoc bang Excel/text editor pho bien.</td>
+            <td>Excel dung <code>openpyxl</code>/<code>pandas</code>, CSV dung <code>utf-8-sig</code>, TXT dung <code>utf-8</code>.</td>
+          </tr>
+          <tr>
+            <td>Dong goi</td>
+            <td>Build exe cho Windows.</td>
+            <td>Co <code>build_exe.bat</code> dung PyInstaller.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="dependencies">
+      <h2>11. Phu Thuoc Ky Thuat</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Dependency</th>
+            <th>Vai tro</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>PyQt6</code></td><td>UI desktop, widget, thread, signal/slot, system tray.</td></tr>
+          <tr><td><code>google-api-python-client</code></td><td>YouTube Data API v3: search, videos, channels, playlistItems, commentThreads wrapper.</td></tr>
+          <tr><td><code>yt-dlp</code></td><td>Tai media, lay comment, subtitle, phan giai channel URL/handle.</td></tr>
+          <tr><td><code>requests</code></td><td>Goi endpoint keyword suggestions.</td></tr>
+          <tr><td><code>openpyxl</code></td><td>Xuat Excel va sua hyperlink/style.</td></tr>
+          <tr><td><code>pandas</code></td><td>Tao Excel trong Channel Analyzer.</td></tr>
+          <tr><td><code>isodate</code></td><td>Parse ISO 8601 duration cua YouTube.</td></tr>
+          <tr><td><code>FFmpeg</code></td><td>Can cho merge video/audio va extract audio; khong nam trong <code>requirements.txt</code> vi la binary ngoai Python.</td></tr>
+        </tbody>
+      </table>
+      <div class="risk">
+        <strong>Luu y da kiem chung:</strong> <code>ai_service.py</code> import <code>google.generativeai</code>, nhung <code>requirements.txt</code> hien khong co <code>google-generativeai</code>. Module nay khong nam trong luong UI chinh theo search import hien tai.
+      </div>
+    </section>
+
+    <section id="open-items">
+      <h2>12. Rui Ro Va Viec Can Lam Tiep</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Hang muc</th>
+            <th>Mo ta</th>
+            <th>Uu tien</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Dependency runtime</td>
+            <td>Moi truong chay can cai du <code>PyQt6</code> va cac dependency trong <code>requirements.txt</code>; neu khong app khong import duoc.</td>
+            <td><span class="danger">Cao</span></td>
+          </tr>
+          <tr>
+            <td>Version pinning</td>
+            <td><code>requirements.txt</code> chua pin version, nen build co the thay doi hanh vi theo thoi gian.</td>
+            <td><span class="warn">Trung binh</span></td>
+          </tr>
+          <tr>
+            <td>Test coverage</td>
+            <td>Repo hien chi co test hoi quy moi them cho cac finding audit; chua co test logic sau cho API/download/UI.</td>
+            <td><span class="warn">Trung binh</span></td>
+          </tr>
+          <tr>
+            <td>Downloader stability</td>
+            <td>YouTube co the doi co che chong bot; handover hien ghi chu can update <code>yt-dlp</code> hoac dung cookies neu gap lai 403.</td>
+            <td><span class="warn">Trung binh</span></td>
+          </tr>
+          <tr>
+            <td>AI service</td>
+            <td>Co module <code>ai_service.py</code> nhung chua thay tich hop UI; neu muon dua vao san pham can PRD/flow rieng va bo sung dependency.</td>
+            <td><span class="small">Thap</span></td>
+          </tr>
+          <tr>
+            <td>SQLite cache</td>
+            <td><code>db_cache.py</code> co san nhung chua thay duoc goi trong luong UI chinh; can quyet dinh dung hay loai bo.</td>
+            <td><span class="small">Thap</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="acceptance">
+      <h2>13. Tieu Chi Chap Nhan San Pham</h2>
+      <ul>
+        <li>Nguoi dung co the luu va test API key, app load duoc danh muc video khi key hop le.</li>
+        <li>Tab Keyword Research tra ve ket qua video/kênh va xuat Excel dung noi dung bang.</li>
+        <li>Tab Suggestions tra ve keyword goi y va xuat Excel.</li>
+        <li>Tab Downloader tai duoc media/comment/subtitle voi URL hop le, co log va co thong bao loi neu that bai.</li>
+        <li>Tab Channel Video Fetcher lay duoc danh sach video cua kênh va loc/xuat Excel.</li>
+        <li>Tab Channel Analyzer phan tich duoc danh sach kênh va xuat Excel co hyperlink.</li>
+        <li>App khong khoa nut sai trang thai sau khi tac vu ket thuc hoac bi huy.</li>
+        <li>Log loi duoc ghi vao thu muc log cua user de ho tro debug.</li>
+      </ul>
+    </section>
+
+    <footer>
+      <h2>Nguon Kiem Chung</h2>
+      <ul>
+        <li><code>README.md</code>: mo ta tinh nang, cai dat, tech stack, troubleshooting.</li>
+        <li><code>main_app.py</code>: khoi tao app, danh sach tab, progress/cancel/theme/API categories.</li>
+        <li><code>services/api_manager.py</code>: API key manager va YouTube service wrapper.</li>
+        <li><code>ui_tabs/tab_api_key.py</code>: luong nhap/test/luu API key.</li>
+        <li><code>ui_tabs/tab_keyword_research.py</code>: tim video/kênh, loc va export.</li>
+        <li><code>ui_tabs/tab_suggestions.py</code>: suggestions endpoint va export.</li>
+        <li><code>ui_tabs/tab_downloader.py</code> va <code>ui_tabs/download_workers.py</code>: download media/comment/subtitle.</li>
+        <li><code>ui_tabs/tab_channel_research.py</code>: lay video cua kênh.</li>
+        <li><code>ui_tabs/tab_channel_analyzer.py</code>: phan tich chi so kênh.</li>
+        <li><code>requirements.txt</code>: phu thuoc Python hien co.</li>
+      </ul>
+    </footer>
+  </main>
+</body>
+</html>

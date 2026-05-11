@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sơ Đồ Logic Master-YT-App</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fb;
+      --surface: #ffffff;
+      --text: #1d2430;
+      --muted: #5f6b7a;
+      --border: #d9dee7;
+      --accent: #0f766e;
+      --code: #f1f5f9;
+      --shadow: 0 12px 30px rgba(20, 28, 40, 0.08);
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Arial, sans-serif;
+      line-height: 1.58;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 28px 32px;
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 24px 48px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      line-height: 1.2;
+    }
+
+    h2 {
+      margin: 28px 0 12px;
+      font-size: 22px;
+      color: var(--accent);
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      margin: 20px 0;
+      padding: 22px;
+    }
+
+    .mermaid {
+      background: var(--code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+      overflow-x: auto;
+      text-align: center;
+    }
+
+    ul {
+      margin: 10px 0 0;
+      padding-left: 22px;
+    }
+
+    li + li {
+      margin-top: 6px;
+    }
+
+    code {
+      background: var(--code);
+      border-radius: 4px;
+      padding: 2px 5px;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Sơ Đồ Logic Master-YT-App</h1>
+    <p>Tài liệu HTML này giữ nguyên và render các sơ đồ Mermaid mô tả logic chính của ứng dụng.</p>
+    <p class="note">Cần kết nối internet để tải Mermaid renderer từ CDN khi mở file trong trình duyệt.</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Tổng Quan</h2>
+      <pre class="mermaid">flowchart TD
+    User["Người dùng"] --&gt; Main["YouTubeToolApp&lt;br/&gt;main_app.py"]
+
+    Main --&gt; Tab1["Tab 1: API Key"]
+    Main --&gt; Tab2["Tab 2: Nghiên cứu từ khóa"]
+    Main --&gt; Tab3["Tab 3: Gợi ý từ khóa"]
+    Main --&gt; Tab4["Tab 4: Downloader"]
+    Main --&gt; Tab5["Tab 5: Lấy video của kênh"]
+    Main --&gt; Tab6["Tab 6: Phân tích chỉ số kênh"]
+
+    Tab1 --&gt; APIKeyManager["APIKeyManager"]
+    Tab2 --&gt; YouTubeService["YouTubeService"]
+    Tab5 --&gt; YouTubeService
+    Tab6 --&gt; YouTubeService
+    Main --&gt; YouTubeCategories["YouTube videoCategories API"]
+
+    YouTubeService --&gt; Cache["SQLite cache&lt;br/&gt;data/cache.db"]
+    YouTubeService --&gt; YouTubeAPI["YouTube Data API v3"]
+
+    Tab3 --&gt; SuggestAPI["Google Suggest API&lt;br/&gt;HTTPS"]
+    Tab4 --&gt; YtDlp["yt-dlp"]
+    Tab5 --&gt; YtDlp
+    Tab6 --&gt; YtDlp
+
+    Tab2 --&gt; Excel["Excel export"]
+    Tab3 --&gt; Excel
+    Tab5 --&gt; Excel
+    Tab6 --&gt; Excel
+    Tab4 --&gt; CSVTXT["CSV/TXT export"]</pre>
+    </section>
+
+    <section>
+      <h2>Khởi Động App</h2>
+      <pre class="mermaid">flowchart TD
+    Start["python main_app.py"] --&gt; Log["setup_logging()"]
+    Log --&gt; QApplication["Tạo QApplication"]
+    QApplication --&gt; Window["YouTubeToolApp.__init__"]
+
+    Window --&gt; Tray["Tạo system tray + menu"]
+    Window --&gt; Settings["Đọc QSettings:&lt;br/&gt;theme, youtube_api_key"]
+    Window --&gt; InitTabs["_init_ui_components()"]
+    InitTabs --&gt; Tabs["Tạo 6 tab chính"]
+    Window --&gt; Signals["_connect_tab_signals()"]
+    Signals --&gt; ApiSignal["api_key_changed_and_saved -&gt; load_video_categories"]
+    Window --&gt; LoadCats["load_video_categories()"]
+    LoadCats --&gt; ApplyStyle["apply_styles()"]
+    ApplyStyle --&gt; Ready["Status: Sẵn sàng"]</pre>
+    </section>
+
+    <section>
+      <h2>Global Operation, Progress Và Hủy</h2>
+      <pre class="mermaid">flowchart TD
+    AnyTab["Một tab bắt đầu tác vụ"] --&gt; Worker["Tạo QThread hoặc QRunnable"]
+    Worker --&gt; Register["main_window.worker_started(worker, name)"]
+    Register --&gt; Lock["is_operation_running = True&lt;br/&gt;current_active_thread = worker"]
+    Lock --&gt; Disable["update_button_states()&lt;br/&gt;disable các tab/nút"]
+    Lock --&gt; Progress["show_progress_dialog()"]
+
+    Worker --&gt; Signals["Signals:&lt;br/&gt;progress, result, error, finished"]
+    Signals --&gt; UI["Update table/status/progress"]
+
+    UserCancel["User bấm Hủy"] --&gt; Cancel["cancel_operation()"]
+    Cancel --&gt; Request["current_active_thread.requestInterruption()"]
+    Request --&gt; WorkerStop["Worker tự kiểm tra interruption và dừng"]
+
+    Worker --&gt; Finished["finished hoặc task_finished_signal"]
+    Finished --&gt; Done["on_worker_thread_finished()&lt;br/&gt;hoặc set_operation_running_status(False)"]
+    Done --&gt; Enable["Enable lại UI&lt;br/&gt;ẩn progress dialog"]</pre>
+    </section>
+
+    <section>
+      <h2>Tab 1: API Key</h2>
+      <pre class="mermaid">flowchart TD
+    Input["Nhập nhiều API key&lt;br/&gt;mỗi dòng một key"] --&gt; Save["Lưu key"]
+    Save --&gt; QSettings["Ghi QSettings youtube_api_key"]
+    Save --&gt; Emit["Emit api_key_changed_and_saved"]
+    Emit --&gt; LoadCats["Main.load_video_categories()"]
+
+    Input --&gt; Test["Kiểm tra key đầu tiên"]
+    Test --&gt; Thread["ApiKeyTestThread"]
+    Thread --&gt; YouTubeVideos["YouTube videos.list(part=id)"]
+    YouTubeVideos --&gt; Result{"Hợp lệ?"}
+    Result --&gt;|Có| AutoSave["Tự lưu key nếu khác key cũ"]
+    Result --&gt;|Không| ShowError["Hiện lỗi quota/key/API"]</pre>
+    </section>
+
+    <section>
+      <h2>Tab 2: Nghiên Cứu Từ Khóa</h2>
+      <pre class="mermaid">flowchart TD
+    Search["Bấm Tìm kiếm"] --&gt; Type{"Loại tìm kiếm"}
+    Type --&gt;|Video| VideoFlow["SearchVideosThread"]
+    Type --&gt;|Kênh| ChannelFlow["SearchChannelsThread"]
+
+    VideoFlow --&gt; SearchVideos["YouTube search.list&lt;br/&gt;type=video"]
+    SearchVideos --&gt; VideoIDs["Thu videoId + channelId"]
+    VideoIDs --&gt; ChannelDetails["channels.list&lt;br/&gt;snippet,statistics"]
+    VideoIDs --&gt; VideoDetails["videos.list&lt;br/&gt;snippet,statistics,contentDetails"]
+    VideoDetails --&gt; VideoFilters["Lọc shorts/min duration/category"]
+    VideoFilters --&gt; VideoTable["Hiển thị bảng video"]
+
+    ChannelFlow --&gt; SearchChannels["YouTube search.list&lt;br/&gt;type=channel"]
+    SearchChannels --&gt; ChannelIDs["Thu channelId"]
+    ChannelIDs --&gt; ChannelDetails2["channels.list&lt;br/&gt;snippet,statistics"]
+    ChannelDetails2 --&gt; ChannelFilters["Lọc max subscribers/max videos"]
+    ChannelFilters --&gt; ChannelTable["Hiển thị bảng kênh"]
+
+    VideoTable --&gt; ResultFilter["Lọc kết quả:&lt;br/&gt;view/sub/comment/ngày"]
+    ChannelTable --&gt; ResultFilter
+    ResultFilter --&gt; ExportExcel["Xuất Excel"]
+    VideoTable --&gt; SendTab4["Gửi URL video đã chọn/toàn bộ sang Tab 4"]</pre>
+    </section>
+
+    <section>
+      <h2>Tab 3: Gợi Ý Từ Khóa</h2>
+      <pre class="mermaid">flowchart TD
+    Seed["Nhập từ khóa gốc"] --&gt; Region["Chọn quốc gia/ngôn ngữ"]
+    Region --&gt; Thread["FetchSuggestionsThread"]
+    Thread --&gt; Request["GET https://suggestqueries.google.com/complete/search&lt;br/&gt;client=firefox, ds=yt"]
+    Request --&gt; Parse["Parse JSON suggestions"]
+    Parse --&gt; List["Hiển thị QListWidget"]
+    List --&gt; Export["Xuất Excel"]</pre>
+    </section>
+
+    <section>
+      <h2>Tab 4: Downloader</h2>
+      <pre class="mermaid">flowchart TD
+    URLs["Nhập URL hoặc nhận URL từ Tab 2/5"] --&gt; Task{"Chọn tác vụ"}
+
+    Task --&gt;|Tải Video/Audio| Media["DownloadMediaThread"]
+    Media --&gt; FFmpeg["Check FFmpeg"]
+    FFmpeg --&gt; Info["yt-dlp extract_info"]
+    Info --&gt; Playlist{"Playlist?"}
+    Playlist --&gt;|Có| EachVideo["Duyệt tối đa 50 video"]
+    Playlist --&gt;|Không| SingleVideo["Tải 1 video"]
+    EachVideo --&gt; Download["yt-dlp download&lt;br/&gt;video/audio"]
+    SingleVideo --&gt; Download
+
+    Task --&gt;|Tải Bình luận| Comments["DownloadCommentsThread"]
+    Comments --&gt; CommentFetch["yt-dlp getcomments"]
+    CommentFetch --&gt; CommentFilter["Lọc uploader/min words/include/exclude/author"]
+    CommentFilter --&gt; CommentTable["Bảng bình luận"]
+    CommentTable --&gt; CSV["Xuất CSV"]
+    CommentTable --&gt; TXT["Xuất TXT"]
+
+    Task --&gt;|Tải Phụ đề| Subs["DownloadSubtitlesThread"]
+    Subs --&gt; SubFetch["yt-dlp subtitles/auto subtitles&lt;br/&gt;vi,en"]
+    SubFetch --&gt; Convert["Convert VTT/SRT -&gt; TXT&lt;br/&gt;xóa timestamp/html/trùng dòng"]</pre>
+    </section>
+
+    <section>
+      <h2>Tab 5: Lấy Video Của Kênh</h2>
+      <pre class="mermaid">flowchart TD
+    Input["Nhập URL/ID kênh nhiều dòng"] --&gt; Start["Phân tích Kênh"]
+    Start --&gt; Queue["pending_channel_urls"]
+    Queue --&gt; Next["_start_next_channel_video_fetch()"]
+
+    Next --&gt; Worker["FetchChannelVideosThread"]
+    Worker --&gt; Resolve["extract_channel_id_yt_dlp trong worker"]
+    Resolve --&gt; ChannelAPI["channels.list&lt;br/&gt;snippet,contentDetails"]
+    ChannelAPI --&gt; Uploads["Lấy uploads playlist id"]
+    Uploads --&gt; PlaylistItems["playlistItems.list&lt;br/&gt;lặp page token"]
+    PlaylistItems --&gt; VideoIDs["Danh sách videoId"]
+    VideoIDs --&gt; VideoDetails["videos.list&lt;br/&gt;snippet,statistics,contentDetails"]
+    VideoDetails --&gt; Store["channel_videos_data[channel_name]"]
+    Store --&gt; Filter["Lọc view/comment/duration"]
+    Filter --&gt; Table["Hiển thị bảng video"]
+    Table --&gt; Export["Xuất Excel"]
+    Table --&gt; SendTab4["Gửi URL sang Tab 4"]
+    Table --&gt; Next</pre>
+    </section>
+
+    <section>
+      <h2>Tab 6: Phân Tích Chỉ Số Kênh</h2>
+      <pre class="mermaid">flowchart TD
+    URLs["Nhập danh sách URL kênh"] --&gt; Batch["Chia batch 50 URL"]
+    Batch --&gt; Runnable["ChannelAnalyzerRunnable&lt;br/&gt;QThreadPool"]
+    Runnable --&gt; Validate["Validate URL YouTube"]
+    Validate --&gt; Resolve["extract_channel_id_yt_dlp"]
+    Resolve --&gt; ChannelsAPI["channels.list&lt;br/&gt;snippet,statistics,topicDetails"]
+    ChannelsAPI --&gt; Metrics["Tên, sub, video count,&lt;br/&gt;view count, ngày tạo, quốc gia, category"]
+    Metrics --&gt; Table["Hiển thị bảng kết quả"]
+    Table --&gt; NextBatch{"Còn batch?"}
+    NextBatch --&gt;|Có| Runnable
+    NextBatch --&gt;|Không| Export["Xuất Excel + hyperlink URL"]</pre>
+    </section>
+
+    <section>
+      <h2>API/Cache Dùng Chung</h2>
+      <pre class="mermaid">flowchart TD
+    Caller["Tab 2/5/6 gọi YouTubeService"] --&gt; Wrapper{"Method wrapper"}
+    Wrapper --&gt; Search["search_videos"]
+    Wrapper --&gt; Video["get_video_details"]
+    Wrapper --&gt; Channel["get_channel_details"]
+    Wrapper --&gt; Playlist["get_playlist_items"]
+    Wrapper --&gt; Comments["get_comment_threads"]
+
+    Search --&gt; Execute["_execute_with_rotation"]
+    Video --&gt; Execute
+    Channel --&gt; Execute
+    Playlist --&gt; Execute
+    Comments --&gt; Execute
+
+    Execute --&gt; Key["APIKeyManager.get_current_key()"]
+    Execute --&gt; CacheKey["_make_cache_key(resource, params)"]
+    CacheKey --&gt; GetCache["get_cache()"]
+    GetCache --&gt; CacheHit{"Cache hit?"}
+    CacheHit --&gt;|Có| Return["Trả response cached"]
+    CacheHit --&gt;|Không| API["Gọi YouTube Data API"]
+    API --&gt; Error{"HttpError 403 quota?"}
+    Error --&gt;|Có| Rotate["rotate_key() rồi retry"]
+    Error --&gt;|Không| SetCache["set_cache(ttl=3600s)"]
+    SetCache --&gt; Return</pre>
+    </section>
+
+    <section>
+      <h2>Ghi Chú Theo Code</h2>
+      <ul>
+        <li><code>AIService</code> hiện có trong <code>ai_service.py</code>, dùng <code>google.generativeai</code> để phân tích comment, nhưng trong UI hiện tại chưa thấy tab nào gọi trực tiếp service này.</li>
+        <li><code>Tab 4</code> dùng <code>yt-dlp</code>, không dùng YouTube Data API.</li>
+        <li><code>Tab 2</code>, <code>Tab 5</code>, <code>Tab 6</code> dùng API key qua <code>YouTubeService/APIKeyManager</code>.</li>
+        <li><code>Tab 3</code> không cần API key YouTube Data API, chỉ gọi endpoint autocomplete của Google Suggest.</li>
+        <li>Các nút "Gửi sang Tab 4" chỉ gửi URL video, không tự chạy tải.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: "loose",
+      theme: "default",
+      flowchart: {
+        htmlLabels: true,
+        curve: "basis"
+      }
+    });
+  </script>
+</body>
+</html>

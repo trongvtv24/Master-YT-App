@@ -1,9 +1,13 @@
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+from db_cache import get_cache, set_cache
+import json
 import threading
 import logging
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_CACHE_TTL_SECONDS = 3600
 
 class APIKeyManager:
     _instance = None
@@ -62,41 +66,89 @@ class YouTubeService:
     def __init__(self):
         self.manager = APIKeyManager()
 
-    def search_videos(self, **kwargs):
+    def search_videos(self, use_cache=True, cache_ttl_seconds=DEFAULT_CACHE_TTL_SECONDS, **kwargs):
         """Executes a search().list() call with automatic error handling and key rotation."""
         return self._execute_with_rotation(
-            lambda service: service.search().list(**kwargs)
+            "search.list",
+            kwargs,
+            lambda service: service.search().list(**kwargs),
+            use_cache=use_cache,
+            cache_ttl_seconds=cache_ttl_seconds
         )
     
-    def get_video_details(self, **kwargs):
+    def get_video_details(self, use_cache=True, cache_ttl_seconds=DEFAULT_CACHE_TTL_SECONDS, **kwargs):
         """Executes a videos().list() call."""
         return self._execute_with_rotation(
-            lambda service: service.videos().list(**kwargs)
+            "videos.list",
+            kwargs,
+            lambda service: service.videos().list(**kwargs),
+            use_cache=use_cache,
+            cache_ttl_seconds=cache_ttl_seconds
         )
         
-    def get_channel_details(self, **kwargs):
+    def get_channel_details(self, use_cache=True, cache_ttl_seconds=DEFAULT_CACHE_TTL_SECONDS, **kwargs):
         """Executes a channels().list() call."""
         return self._execute_with_rotation(
-            lambda service: service.channels().list(**kwargs)
+            "channels.list",
+            kwargs,
+            lambda service: service.channels().list(**kwargs),
+            use_cache=use_cache,
+            cache_ttl_seconds=cache_ttl_seconds
         )
 
-    def get_playlist_items(self, **kwargs):
+    def get_playlist_items(self, use_cache=True, cache_ttl_seconds=DEFAULT_CACHE_TTL_SECONDS, **kwargs):
         """Executes a playlistItems().list() call."""
         return self._execute_with_rotation(
-            lambda service: service.playlistItems().list(**kwargs)
-        )
-    
-    def get_comment_threads(self, **kwargs):
-        """Executes a commentThreads().list() call."""
-        return self._execute_with_rotation(
-            lambda service: service.commentThreads().list(**kwargs)
+            "playlistItems.list",
+            kwargs,
+            lambda service: service.playlistItems().list(**kwargs),
+            use_cache=use_cache,
+            cache_ttl_seconds=cache_ttl_seconds
         )
 
-    def _execute_with_rotation(self, api_call_lambda):
+    def get_video_categories(self, use_cache=True, cache_ttl_seconds=DEFAULT_CACHE_TTL_SECONDS, **kwargs):
+        """Executes a videoCategories().list() call."""
+        return self._execute_with_rotation(
+            "videoCategories.list",
+            kwargs,
+            lambda service: service.videoCategories().list(**kwargs),
+            use_cache=use_cache,
+            cache_ttl_seconds=cache_ttl_seconds
+        )
+    
+    def get_comment_threads(self, use_cache=True, cache_ttl_seconds=DEFAULT_CACHE_TTL_SECONDS, **kwargs):
+        """Executes a commentThreads().list() call."""
+        return self._execute_with_rotation(
+            "commentThreads.list",
+            kwargs,
+            lambda service: service.commentThreads().list(**kwargs),
+            use_cache=use_cache,
+            cache_ttl_seconds=cache_ttl_seconds
+        )
+
+    def _make_cache_key(self, resource_name, params):
+        normalized_params = json.dumps(params, sort_keys=True, ensure_ascii=False, default=str)
+        return f"youtube:{resource_name}:{normalized_params}"
+
+    def _execute_with_rotation(
+        self,
+        resource_name,
+        params,
+        api_call_lambda,
+        use_cache=True,
+        cache_ttl_seconds=DEFAULT_CACHE_TTL_SECONDS
+    ):
         """
         Helper method to execute an API call.
         If a quota error (403) occurs, it rotates the key and retries.
         """
+        cache_key = self._make_cache_key(resource_name, params)
+        if use_cache:
+            cached_response = get_cache(cache_key)
+            if cached_response is not None:
+                logger.debug("Cache hit for %s", resource_name)
+                return cached_response
+
         # Thử tối đa số lần bằng số lượng keys
         max_retries = len(self.manager._api_keys) if self.manager._api_keys else 1
         
@@ -105,6 +157,8 @@ class YouTubeService:
                 service = self.manager.get_service()
                 request = api_call_lambda(service)
                 response = request.execute()
+                if use_cache and cache_ttl_seconds > 0:
+                    set_cache(cache_key, response, ttl_seconds=cache_ttl_seconds)
                 return response
             except HttpError as e:
                 if e.resp.status == 403:

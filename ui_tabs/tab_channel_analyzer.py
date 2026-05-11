@@ -33,7 +33,9 @@ class ChannelAnalyzerRunnable(QRunnable):
         self.setAutoDelete(True)  # Automatically delete runnable after execution
 
     def is_valid_youtube_url(self, url):
-        """Kiểm tra định dạng URL YouTube hợp lệ."""
+        """Kiểm tra định dạng URL YouTube hoặc raw Channel ID hợp lệ."""
+        if re.match(r"^UC[a-zA-Z0-9_-]{22}$", url):
+            return True
         pattern = r'^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/(channel\/|user\/|@|c\/)?[\w\-]+'
         return bool(re.match(pattern, url))
 
@@ -42,7 +44,7 @@ class ChannelAnalyzerRunnable(QRunnable):
         logger.debug("Starting channel analysis with %d URLs", len(self.channel_urls))
         results = []
         total_urls = len(self.channel_urls)
-        processed = 0
+        resolved_count = 0
 
         try:
             # from youtube_service import YouTubeService, APIKeyManager # Removed
@@ -71,9 +73,9 @@ class ChannelAnalyzerRunnable(QRunnable):
                         'url': url,
                         'status': 'URL không hợp lệ'
                     })
-                    processed += 1
-                    progress = int(5 + (processed / total_urls) * 45)
-                    self.signals.progress_updated.emit(progress, f"Đã xử lý {processed}/{total_urls} URL...")
+                    resolved_count += 1
+                    progress = int(5 + (resolved_count / total_urls) * 45)
+                    self.signals.progress_updated.emit(progress, f"Đã xử lý {resolved_count}/{total_urls} URL...")
                     continue
                 channel_id, error = extract_channel_id_yt_dlp(url, lambda msg: self.signals.status_updated.emit(msg, 3000))
                 if channel_id:
@@ -91,9 +93,9 @@ class ChannelAnalyzerRunnable(QRunnable):
                         'url': url,
                         'status': error or 'Không trích xuất được ID kênh'
                     })
-                processed += 1
-                progress = int(5 + (processed / total_urls) * 45)
-                self.signals.progress_updated.emit(progress, f"Đã xử lý {processed}/{total_urls} URL...")
+                resolved_count += 1
+                progress = int(5 + (resolved_count / total_urls) * 45)
+                self.signals.progress_updated.emit(progress, f"Đã xử lý {resolved_count}/{total_urls} URL...")
                 logger.debug("Processed URL %s, channel_id: %s", url, channel_id)
 
             if not channel_ids:
@@ -103,26 +105,31 @@ class ChannelAnalyzerRunnable(QRunnable):
 
             # Step 2: Fetch channel data in batches
             batch_size = 50
+            fetched_count = 0
+            valid_channel_total = len(channel_ids)
             for i in range(0, len(channel_ids), batch_size):
                 if self.isInterruptionRequested():
                     self.signals.status_updated.emit("Hủy phân tích kênh.", 2000)
                     self.signals.data_fetched.emit(results, False)
                     return
                 batch_ids = channel_ids[i:i + batch_size]
-                self.signals.progress_updated.emit(50 + (i / len(channel_ids)) * 40, f"Đang lấy dữ liệu cho {len(batch_ids)} kênh...")
+                batch_progress = int(50 + (i / valid_channel_total) * 40)
+                self.signals.progress_updated.emit(batch_progress, f"Đang lấy dữ liệu cho {len(batch_ids)} kênh...")
                 
                 # Wrapper method handles retry and rotation automatically
                 try:
                     response = youtube_service_wrapper.get_channel_details(
                         part='snippet,statistics,topicDetails',
-                        id=','.join(batch_ids)
+                        id=','.join(batch_ids),
+                        use_cache=False
                     )
                     for item in response.get('items', []):
                         channel_id = item['id']
                         snippet = item.get('snippet', {})
                         stats = item.get('statistics', {})
                         topic_details = item.get('topicDetails', {})
-                        subscribers = int(stats.get('subscriberCount', '0')) if stats.get('subscriberCount', '0').isdigit() else 0
+                        hidden_subscribers = stats.get('hiddenSubscriberCount') is True
+                        subscribers = -1 if hidden_subscribers else int(stats.get('subscriberCount', '0')) if stats.get('subscriberCount', '0').isdigit() else 0
                         video_count = int(stats.get('videoCount', '0')) if stats.get('videoCount', '0').isdigit() else 0
                         view_count = int(stats.get('viewCount', '0')) if stats.get('viewCount', '0').isdigit() else 0
                         categories = topic_details.get('topicCategories', []) or ['N/A']
@@ -130,6 +137,7 @@ class ChannelAnalyzerRunnable(QRunnable):
                         results.append({
                             'name': snippet.get('title', 'N/A'),
                             'subscribers': subscribers,
+                            'subscribers_estimated': True,
                             'video_count': video_count,
                             'view_count': view_count,
                             'created_date': format_date_dd_mm_yyyy(snippet.get('publishedAt', 'N/A')),
@@ -173,9 +181,9 @@ class ChannelAnalyzerRunnable(QRunnable):
 
 
 
-                processed += len(batch_ids)
-                progress = int(50 + (processed / total_urls) * 40)
-                self.signals.progress_updated.emit(progress, f"Đã lấy dữ liệu {processed}/{total_urls} kênh...")
+                fetched_count += len(batch_ids)
+                progress = int(50 + (fetched_count / valid_channel_total) * 40)
+                self.signals.progress_updated.emit(progress, f"Đã lấy dữ liệu {fetched_count}/{valid_channel_total} kênh hợp lệ...")
                 logger.debug("Processed batch %d/%d", i + batch_size, len(channel_ids))
 
             self.signals.progress_updated.emit(100, "Hoàn tất phân tích kênh.")
@@ -212,7 +220,7 @@ class ChannelAnalyzerTab(QWidget):
 
         # URL input
         self.url_input = QTextEdit()
-        self.url_input.setPlaceholderText("Nhập danh sách URL kênh, mỗi URL trên một dòng...")
+        self.url_input.setPlaceholderText("Nhập danh sách URL kênh hoặc Channel ID (UC...), mỗi dòng một mục...")
         self.url_input.setFixedHeight(100)
         self.url_input.textChanged.connect(self.update_url_count)
         layout.addWidget(self.url_input)
@@ -250,7 +258,7 @@ class ChannelAnalyzerTab(QWidget):
         self.table = QTableWidget()
         self.table.setColumnCount(9)
         self.table.setHorizontalHeaderLabels([
-            "Tên kênh", "Người theo dõi", "Số Video", "Tổng Lượt Xem",
+            "Tên kênh", "Người đăng ký (ước tính)", "Số Video", "Tổng Lượt Xem",
             "Ngày tạo Kênh", "Quốc gia", "Danh mục", "URL kênh", "Trạng thái"
         ])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -328,6 +336,9 @@ class ChannelAnalyzerTab(QWidget):
     def on_batch_data_fetched(self, batch_results, success):
         self.results.extend(batch_results)
         self.update_table()
+        if not success or (self.runnable and self.runnable.isInterruptionRequested()):
+            self.on_all_batches_finished()
+            return
         self.run_next_batch()
 
     def on_all_batches_finished(self):
@@ -340,7 +351,10 @@ class ChannelAnalyzerTab(QWidget):
         self.table.setRowCount(len(self.results))
         for row, data in enumerate(self.results):
             self.table.setItem(row, 0, QTableWidgetItem(data['name']))
-            self.table.setItem(row, 1, QTableWidgetItem(format_number(data['subscribers'])))
+            subscriber_display = "Bị ẩn" if data['subscribers'] == -1 else format_number(data['subscribers'])
+            subscriber_item = QTableWidgetItem(subscriber_display)
+            subscriber_item.setToolTip("Số subscriber do YouTube Data API trả về; YouTube làm tròn số này theo chính sách hiển thị.")
+            self.table.setItem(row, 1, subscriber_item)
             self.table.setItem(row, 2, QTableWidgetItem(format_number(data['video_count'])))
             self.table.setItem(row, 3, QTableWidgetItem(format_number(data['view_count'])))
             self.table.setItem(row, 4, QTableWidgetItem(data['created_date']))

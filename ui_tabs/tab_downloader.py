@@ -224,6 +224,42 @@ class DownloaderTab(QWidget):
         urls = list(dict.fromkeys(urls))
         return urls
 
+    def add_urls_from_external_source(self, urls, source_label=""):
+        existing_urls = [
+            line.strip()
+            for line in self.url_text_edit.toPlainText().splitlines()
+            if line.strip()
+        ]
+        seen_urls = set(existing_urls)
+        added_urls = []
+        duplicate_count = 0
+        invalid_count = 0
+
+        for raw_url in urls or []:
+            url = str(raw_url).strip()
+            if not url or not (url.startswith("http://") or url.startswith("https://")):
+                invalid_count += 1
+                continue
+            if url in seen_urls:
+                duplicate_count += 1
+                continue
+            seen_urls.add(url)
+            added_urls.append(url)
+
+        merged_urls = existing_urls + added_urls
+        self.url_text_edit.setPlainText("\n".join(merged_urls))
+
+        if added_urls:
+            label = f" từ {source_label}" if source_label else ""
+            self._log_activity(f"Đã thêm {len(added_urls)} URL{label}.")
+
+        return {
+            "added": len(added_urls),
+            "duplicates": duplicate_count,
+            "invalid": invalid_count,
+            "total": len(merged_urls),
+        }
+
     def _update_ui_state(self, is_running):
         self.is_downloading_tab6 = is_running
         self.btn_download_media.setEnabled(not is_running)
@@ -269,12 +305,23 @@ class DownloaderTab(QWidget):
     def _on_task_finished(self, msg):
         self._log_activity(f"--- {msg} ---")
         self._update_ui_state(False)
+        self._mark_global_task_finished()
         self.current_download_thread = None
         QMessageBox.information(self.main_window, "Hoàn tất", msg)
 
     @pyqtSlot(str)
     def _on_error_occurred(self, err_msg):
         self._log_activity(f"[ERROR] {err_msg}")
+
+    def _mark_global_task_started(self, thread, thread_name):
+        if hasattr(self.main_window, "worker_started"):
+            self.main_window.worker_started(thread, thread_name)
+        elif hasattr(self.main_window, "set_operation_running_status"):
+            self.main_window.set_operation_running_status(True, thread_name)
+
+    def _mark_global_task_finished(self):
+        if hasattr(self.main_window, "set_operation_running_status"):
+            self.main_window.set_operation_running_status(False)
 
     # --- Start Handlers ---
     def _start_download_media(self):
@@ -334,6 +381,7 @@ class DownloaderTab(QWidget):
         self.current_download_thread.task_finished_signal.connect(self._on_task_finished)
         self.current_download_thread.error_signal.connect(self._on_error_occurred)
         self.current_download_thread.failed_urls_signal.connect(self._on_failed_urls)
+        self._mark_global_task_started(self.current_download_thread, "Tai Video/Audio")
         self.current_download_thread.start()
 
     def _start_download_comments(self):
@@ -366,6 +414,7 @@ class DownloaderTab(QWidget):
         self.current_download_thread.error_signal.connect(self._on_error_occurred)
         self.current_download_thread.failed_urls_signal.connect(self._on_failed_urls)
         self.current_download_thread.comments_batch_signal.connect(self._on_comments_batch_received)
+        self._mark_global_task_started(self.current_download_thread, "Tai Binh luan")
         self.current_download_thread.start()
 
     def _start_download_subtitles(self):
@@ -391,6 +440,7 @@ class DownloaderTab(QWidget):
         self.current_download_thread.task_finished_signal.connect(self._on_task_finished)
         self.current_download_thread.error_signal.connect(self._on_error_occurred)
         self.current_download_thread.failed_urls_signal.connect(self._on_failed_urls)
+        self._mark_global_task_started(self.current_download_thread, "Tai Phu de")
         self.current_download_thread.start()
 
     def _request_cancel_tab6(self):

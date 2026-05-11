@@ -102,3 +102,5 @@ def clear_all_cache():
         logger.error(f"Failed to clear cache database: {e}")
     except Exception as e:
         logger.error(f"Unexpected error clearing all cache: {e}")
+
+init_db()

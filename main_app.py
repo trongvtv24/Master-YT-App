@@ -153,15 +153,12 @@ class YouTubeToolApp(QMainWindow):
 
         try:
 
-            from services.api_manager import APIKeyManager
+            from services.api_manager import APIKeyManager, YouTubeService
             APIKeyManager.set_api_keys(self.api_key) # Update keys in manager
-            try:
-                youtube_service = APIKeyManager.get_service()
-            except ValueError:
-                 self.statusBar().showMessage("Không thể khởi tạo dịch vụ YouTube (Key lỗi).", 3000)
-                 return
-            if not youtube_service:
-                 raise Exception("Không thể khởi tạo dịch vụ YouTube.")
+            youtube_service_wrapper = YouTubeService()
+            if not APIKeyManager.get_current_key():
+                self.statusBar().showMessage("Không thể khởi tạo dịch vụ YouTube (Key lỗi).", 3000)
+                return
             region_codes_to_try = ['US', 'VN', 'GB'] 
             response = None
             last_error = None
@@ -171,15 +168,19 @@ class YouTubeToolApp(QMainWindow):
                     self.statusBar().showMessage("Hủy tải danh mục.", 2000)
                     return
                 try:
-                    response = youtube_service.videoCategories().list(
-                        part='snippet', regionCode=region_code
-                    ).execute()
+                    response = youtube_service_wrapper.get_video_categories(
+                        part='snippet',
+                        regionCode=region_code,
+                        cache_ttl_seconds=86400
+                    )
                     if response and response.get('items'):
                         break
                 except HttpError as e:
                     last_error = e
-                    if e.resp.status == 403 or e.resp.status == 400:
+                    if e.resp.status == 403:
                         break 
+                    if e.resp.status == 400:
+                        continue
                 except Exception as e_gen:
                     last_error = e_gen
                     break
@@ -247,9 +248,22 @@ class YouTubeToolApp(QMainWindow):
             self.statusBar().showMessage(status_msg, 3000)
 
     def cancel_operation(self):
-        if self.current_active_thread and self.current_active_thread.isRunning():
+        if self.current_active_thread:
+            is_running = True
+            if hasattr(self.current_active_thread, 'isRunning'):
+                is_running = self.current_active_thread.isRunning()
+
+            if not is_running:
+                self.statusBar().showMessage("Không có tác vụ nào đang chạy để hủy.", 3000)
+                if self.is_operation_running:
+                    self.is_operation_running = False
+                    self.update_button_states()
+                    self.hide_progress_dialog()
+                return
+
             self.statusBar().showMessage(f"Đang hủy tác vụ: {self.current_thread_name}...", 3000)
-            self.current_active_thread.requestInterruption()
+            if hasattr(self.current_active_thread, 'requestInterruption'):
+                self.current_active_thread.requestInterruption()
             if self.progress_dialog.isVisible():
                 self.progress_dialog.setLabelText(f"Đang hủy tác vụ {self.current_thread_name}...")
         else:
@@ -319,6 +333,25 @@ class YouTubeToolApp(QMainWindow):
         if text:
             QApplication.clipboard().setText(text)
             self.statusBar().showMessage(f"Đã sao chép: {text[:50]}...", 3000)
+
+    def send_urls_to_downloader(self, urls, source_label=""):
+        if not hasattr(self, "downloader_tab"):
+            QMessageBox.warning(self, "Chưa sẵn sàng", "Tab tải chưa được khởi tạo.")
+            return
+
+        result = self.downloader_tab.add_urls_from_external_source(urls, source_label)
+        self.tabs.setCurrentWidget(self.downloader_tab)
+
+        added = result.get("added", 0)
+        duplicates = result.get("duplicates", 0)
+        invalid = result.get("invalid", 0)
+        message = f"Đã chuyển {added} URL sang Tab 4."
+        if duplicates or invalid:
+            message += f" Bỏ qua {duplicates} URL trùng, {invalid} URL không hợp lệ."
+        self.statusBar().showMessage(message, 5000)
+
+        if added == 0:
+            QMessageBox.information(self, "Không có URL mới", message)
 
     def update_ytdlp_library(self):
         """Chạy lệnh pip install --upgrade yt-dlp để cập nhật thư viện lõi."""
@@ -404,7 +437,8 @@ class YouTubeToolApp(QMainWindow):
                 self.statusBar().showMessage("Đang dừng tác vụ và thoát...", 0)
                 QApplication.processEvents()
                 self.cancel_operation()
-                if self.current_active_thread: self.current_active_thread.wait(1000)
+                if self.current_active_thread and hasattr(self.current_active_thread, 'wait'):
+                    self.current_active_thread.wait(1000)
                 event.accept()
             else:
                 event.ignore()

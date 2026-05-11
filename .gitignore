@@ -32,6 +32,9 @@ venv.bak/
 
 # Project specific
 data/*.db
+.gitnexus/
+.tools/
+undefined/
 temp_subs/
 *.spec
 *.log
@@ -43,4 +46,7 @@ temp_subs/
 *.swp
 
 # Brain (local session state)
-.brain/session.json
+.agent/
+.brain/
+.claude/
+.codex/

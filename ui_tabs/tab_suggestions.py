@@ -64,7 +64,7 @@ class FetchSuggestionsThread(QThread):
             # Use a session for potentially better connection handling
             session = requests.Session()
             response = session.get(
-                "http://suggestqueries.google.com/complete/search",
+                "https://suggestqueries.google.com/complete/search",
                 params=params,
                 timeout=10  # seconds
             )
@@ -138,6 +138,10 @@ class SuggestionsTab(QWidget):
         seed_layout.addWidget(self.txt_seed_keyword, 1)
         input_main_layout.addLayout(seed_layout)
 
+        source_label = QLabel("Nguồn: YouTube autocomplete (suggestqueries), không dùng YouTube Data API Key.")
+        source_label.setWordWrap(True)
+        input_main_layout.addWidget(source_label)
+
         sug_region_layout = QHBoxLayout()
         sug_region_layout.addWidget(QLabel("Quốc gia & Ngôn ngữ (cho gợi ý):"))
         self.combo_suggestions_region = QComboBox()
@@ -182,16 +186,14 @@ class SuggestionsTab(QWidget):
 
         sug_region_name = self.combo_suggestions_region.currentText()
         sug_region_data = YOUTUBE_REGION_LANGUAGE_MAP.get(sug_region_name, {})
-        gl_code = sug_region_data.get("code")
-        hl_code = sug_region_data.get("lang")
+        gl_code = sug_region_data.get("region_code")
+        languages = sug_region_data.get("languages") or []
+        hl_code = languages[0] if languages else None
 
         self.list_suggestions.clear()
         self.suggested_keywords_data = [] # Clear previous data
         self.btn_export_suggestions.setEnabled(False)
 
-        self.main_window.is_operation_running = True
-        self.main_window.update_button_states()
-        
         status_parts = [f"Đang lấy gợi ý cho '{seed_keyword}'"]
         if gl_code: status_parts.append(f"Vùng: {gl_code}")
         if hl_code: status_parts.append(f"Ngôn ngữ: {hl_code}")
@@ -212,6 +214,7 @@ class SuggestionsTab(QWidget):
         self.fetch_suggestions_thread.error_occurred.connect(self.main_window.on_api_error_common_slot)
         self.fetch_suggestions_thread.progress_updated.connect(self.main_window.update_progress_dialog)
         self.fetch_suggestions_thread.finished.connect(self.main_window.on_worker_thread_finished)
+        self.main_window.worker_started(self.fetch_suggestions_thread, "Lấy từ khóa gợi ý")
         self.fetch_suggestions_thread.start()
 
     def _on_suggestions_fetched(self, suggestions_list):

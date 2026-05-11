@@ -58,19 +58,36 @@ class FetchChannelVideosThread(QThread):
     channel_videos_fetched = pyqtSignal(list, str)
     error_occurred = pyqtSignal(str)
     progress_updated = pyqtSignal(int, str)
+    status_message = pyqtSignal(str, int)
 
     def __init__(self, channel_id, video_categories_map, parent=None):
         super().__init__(parent)
-        self.channel_id = channel_id
+        self.channel_input = channel_id
+        self.channel_id = None
         self.video_categories_map = video_categories_map or {}
         self._is_interruption_requested = False
 
     def run(self):
-        if not self.channel_id:
-            self.error_occurred.emit("Channel ID không hợp lệ.")
+        channel_input = self.channel_input.strip() if isinstance(self.channel_input, str) else ""
+        if not channel_input:
+            self.status_message.emit("Channel URL/ID không hợp lệ.", 7000)
             return
 
         try:
+            self.progress_updated.emit(0, f"Đang phân giải URL/ID kênh: {channel_input}...")
+            channel_id, resolve_error = extract_channel_id_yt_dlp(
+                channel_input,
+                status_bar_func=lambda msg: self.progress_updated.emit(0, msg)
+            )
+            if self.isInterruptionRequested(): return
+            if resolve_error or not channel_id:
+                message = f"Lỗi trích xuất ID kênh cho '{channel_input}': {resolve_error or 'Không hợp lệ'}"
+                self.status_message.emit(message, 7000)
+                self.progress_updated.emit(100, message)
+                self.channel_videos_fetched.emit([], "")
+                return
+
+            self.channel_id = channel_id
             self.progress_updated.emit(0, f"Đang kết nối tới YouTube để lấy thông tin kênh {self.channel_id}...")
             
             # Sử dụng YouTubeService wrapper từ api_manager
@@ -83,7 +100,8 @@ class FetchChannelVideosThread(QThread):
             self.progress_updated.emit(5, f"Đang lấy thông tin chi tiết kênh {self.channel_id}...")
             channel_response = youtube_service_wrapper.get_channel_details(
                 part='snippet,contentDetails',
-                id=self.channel_id
+                id=self.channel_id,
+                use_cache=False
             )
             if self.isInterruptionRequested(): return
 
@@ -110,7 +128,8 @@ class FetchChannelVideosThread(QThread):
                     part='snippet,contentDetails',
                     playlistId=uploads_playlist_id,
                     maxResults=50,
-                    pageToken=next_page_token
+                    pageToken=next_page_token,
+                    use_cache=False
                 )
                 if self.isInterruptionRequested(): return
 
@@ -145,7 +164,8 @@ class FetchChannelVideosThread(QThread):
                 
                 videos_list_response = youtube_service_wrapper.get_video_details(
                     part='snippet,statistics,contentDetails',
-                    id=','.join(chunk_video_ids)
+                    id=','.join(chunk_video_ids),
+                    use_cache=False
                 )
                 if self.isInterruptionRequested(): return
 
@@ -211,6 +231,9 @@ class ChannelResearchTab(QWidget):
         self.fetch_channel_videos_thread = None
         self.channel_videos_data = {}  # Lưu trữ toàn bộ dữ liệu video chưa lọc
         self.current_channel_names_for_export = []
+        self.pending_channel_urls = []
+        self.total_channels_to_process = 0
+        self.current_channel_index = 0
 
         self._setup_ui()
 
@@ -330,6 +353,18 @@ class ChannelResearchTab(QWidget):
         self.table_channel_videos.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table_channel_videos.customContextMenuRequested.connect(self._channel_video_table_context_menu)
         results_layout.addWidget(self.table_channel_videos)
+        downloader_actions_layout = QHBoxLayout()
+        downloader_actions_layout.addStretch()
+        self.btn_send_selected_to_downloader = QPushButton("Gửi URL đã chọn sang Tab 4")
+        self.btn_send_selected_to_downloader.setFont(QFont("Arial", 10))
+        self.btn_send_selected_to_downloader.clicked.connect(self._send_selected_video_urls_to_downloader)
+        self.btn_send_selected_to_downloader.setEnabled(False)
+        downloader_actions_layout.addWidget(self.btn_send_selected_to_downloader)
+        self.btn_send_all_to_downloader = QPushButton("Gửi toàn bộ URL sang Tab 4")
+        self.btn_send_all_to_downloader.setFont(QFont("Arial", 10))
+        self.btn_send_all_to_downloader.clicked.connect(self._send_all_video_urls_to_downloader)
+        self.btn_send_all_to_downloader.setEnabled(False)
+        downloader_actions_layout.addWidget(self.btn_send_all_to_downloader)
 
         self.btn_export_channel_videos = QPushButton("Xuất kết quả ra Excel")
         self.btn_export_channel_videos.setFont(QFont("Arial", 10))
@@ -337,7 +372,8 @@ class ChannelResearchTab(QWidget):
         self.btn_export_channel_videos.setFixedWidth(150)
         self.btn_export_channel_videos.clicked.connect(self._export_channel_videos_to_excel)
         self.btn_export_channel_videos.setEnabled(False)
-        results_layout.addWidget(self.btn_export_channel_videos, alignment=Qt.AlignmentFlag.AlignRight)
+        downloader_actions_layout.addWidget(self.btn_export_channel_videos)
+        results_layout.addLayout(downloader_actions_layout)
         results_group.setLayout(results_layout)
         layout.addWidget(results_group, 1)
 
@@ -372,46 +408,56 @@ class ChannelResearchTab(QWidget):
         self.main_window.update_button_states()
         self.main_window.show_progress_dialog("Đang chuẩn bị lấy video cho các kênh...", 0)
 
-        total_channels = len([line for line in channel_urls_input if line.strip()])
-        for idx, channel_url in enumerate(channel_urls_input):
-            if self.main_window.current_active_thread and self.main_window.current_active_thread.isInterruptionRequested():
-                break
+        self.pending_channel_urls = [line.strip() for line in channel_urls_input if line.strip()]
+        self.total_channels_to_process = len(self.pending_channel_urls)
+        self.current_channel_index = 0
+        self._start_next_channel_video_fetch()
 
-            channel_url = channel_url.strip()
-            if not channel_url:
-                continue
-
-            channel_id, error_msg = extract_channel_id_yt_dlp(
-                channel_url,
-                status_bar_func=self.main_window.statusBar().showMessage,
-                process_events_func=QApplication.processEvents
-            )
-            
-            if error_msg or not channel_id:
-                self.main_window.statusBar().showMessage(f"Lỗi trích xuất ID kênh cho '{channel_url}': {error_msg or 'Không hợp lệ'}", 7000)
-                continue
-
-            base_progress = int(100 * idx / total_channels)
-            self.main_window.update_progress_dialog(base_progress, f"Đang lấy video cho kênh {idx+1}/{total_channels}: {channel_id}...")
-
-            self.fetch_channel_videos_thread = FetchChannelVideosThread(
-                channel_id=channel_id,
-                video_categories_map=self.main_window.video_categories,
-                parent=self
-            )
-            self.fetch_channel_videos_thread.channel_videos_fetched.connect(self._on_channel_videos_fetched)
-            self.fetch_channel_videos_thread.error_occurred.connect(self.main_window.on_api_error_common_slot)
-            self.fetch_channel_videos_thread.progress_updated.connect(lambda p, m: self.main_window.update_progress_dialog(base_progress + int(p / total_channels), m))
-            self.fetch_channel_videos_thread.finished.connect(lambda: self._on_thread_finished(total_channels, idx + 1))
-            self.fetch_channel_videos_thread.start()
-            self.fetch_channel_videos_thread.wait()
-
-        self.main_window.on_worker_thread_finished()
-
-    def _on_thread_finished(self, total_channels, current_channel_idx):
-        if current_channel_idx == total_channels:
-            self.main_window.hide_progress_dialog()
+    def _start_next_channel_video_fetch(self):
+        if not self.pending_channel_urls:
+            self.main_window.on_worker_thread_finished()
             self.main_window.statusBar().showMessage("Hoàn tất phân tích tất cả kênh.", 5000)
+            return
+
+        if self.fetch_channel_videos_thread and self.fetch_channel_videos_thread.isInterruptionRequested():
+            self.main_window.on_worker_thread_finished()
+            return
+
+        channel_url = self.pending_channel_urls.pop(0)
+        self.current_channel_index += 1
+        total_channels = max(1, self.total_channels_to_process)
+
+        base_progress = int(100 * (self.current_channel_index - 1) / total_channels)
+        self.main_window.update_progress_dialog(
+            base_progress,
+            f"Đang lấy video cho kênh {self.current_channel_index}/{total_channels}: {channel_url}..."
+        )
+
+        self.fetch_channel_videos_thread = FetchChannelVideosThread(
+            channel_id=channel_url,
+            video_categories_map=self.main_window.video_categories,
+            parent=self
+        )
+        self.fetch_channel_videos_thread.channel_videos_fetched.connect(self._on_channel_videos_fetched)
+        self.fetch_channel_videos_thread.error_occurred.connect(self.main_window.on_api_error_common_slot)
+        self.fetch_channel_videos_thread.status_message.connect(
+            lambda message, timeout: self.main_window.statusBar().showMessage(message, timeout)
+        )
+        self.fetch_channel_videos_thread.progress_updated.connect(
+            lambda p, m, base=base_progress, total=total_channels: self.main_window.update_progress_dialog(
+                min(99, base + int(p / total)),
+                m
+            )
+        )
+        self.fetch_channel_videos_thread.finished.connect(self._on_current_channel_thread_finished)
+        self.main_window.worker_started(self.fetch_channel_videos_thread, "Lấy video của kênh")
+        self.fetch_channel_videos_thread.start()
+
+    def _on_current_channel_thread_finished(self):
+        if self.fetch_channel_videos_thread and self.fetch_channel_videos_thread.isInterruptionRequested():
+            self.main_window.on_worker_thread_finished()
+            return
+        self._start_next_channel_video_fetch()
             
     def _on_channel_videos_fetched(self, videos_list, channel_name):
         if videos_list:
@@ -419,7 +465,7 @@ class ChannelResearchTab(QWidget):
             self.current_channel_names_for_export.append(channel_name)
             self._update_display_with_filters()
             self.btn_export_channel_videos.setEnabled(True)
-        else:
+        elif channel_name:
             self.main_window.statusBar().showMessage(f"Kênh '{channel_name}' không có video.", 3000)
     
     def _update_display_with_filters(self):
@@ -431,6 +477,7 @@ class ChannelResearchTab(QWidget):
         total_videos_to_process = sum(len(v) for v in self.channel_videos_data.values())
         if total_videos_to_process == 0:
             self.table_channel_videos.setRowCount(0)
+            self._update_downloader_push_buttons()
             return
 
         self.main_window.show_progress_dialog("Đang áp dụng bộ lọc...", 0)
@@ -468,6 +515,7 @@ class ChannelResearchTab(QWidget):
         
         self.table_channel_videos.setSortingEnabled(True)
         self.main_window.hide_progress_dialog()
+        self._update_downloader_push_buttons()
         self.main_window.statusBar().showMessage(f"Đã lọc và hiển thị {self.table_channel_videos.rowCount()} kết quả.", 5000)
 
     def _append_to_table(self, channel_name, videos_list):
@@ -520,6 +568,44 @@ class ChannelResearchTab(QWidget):
             self.table_channel_videos.setCellWidget(table_row, 8, btn_open)
 
         self.table_channel_videos.resizeRowsToContents()
+        self._update_downloader_push_buttons()
+
+    def _collect_displayed_video_urls(self):
+        return self._collect_video_urls_from_rows(range(self.table_channel_videos.rowCount()))
+
+    def _collect_selected_video_urls(self):
+        selection = self.table_channel_videos.selectionModel()
+        rows = sorted({index.row() for index in selection.selectedRows()}) if selection else []
+        return self._collect_video_urls_from_rows(rows)
+
+    def _collect_video_urls_from_rows(self, rows):
+        urls = []
+        for row in rows:
+            item = self.table_channel_videos.item(row, 7)
+            if item:
+                url = item.text().strip()
+                if url.startswith("http://") or url.startswith("https://"):
+                    urls.append(url)
+        return list(dict.fromkeys(urls))
+
+    def _update_downloader_push_buttons(self):
+        can_send = self.table_channel_videos.rowCount() > 0 and not self.main_window.is_operation_running
+        self.btn_send_selected_to_downloader.setEnabled(can_send)
+        self.btn_send_all_to_downloader.setEnabled(can_send)
+
+    def _send_selected_video_urls_to_downloader(self):
+        urls = self._collect_selected_video_urls()
+        if not urls:
+            QMessageBox.information(self.main_window, "Không có URL", "Vui lòng chọn ít nhất một URL video.")
+            return
+        self.main_window.send_urls_to_downloader(urls, "Tab 5")
+
+    def _send_all_video_urls_to_downloader(self):
+        urls = self._collect_displayed_video_urls()
+        if not urls:
+            QMessageBox.information(self.main_window, "Không có URL", "Không có URL video nào để gửi.")
+            return
+        self.main_window.send_urls_to_downloader(urls, "Tab 5")
 
     def _handle_table_cell_click(self, row, column):
         if column == 7:
@@ -614,3 +700,4 @@ class ChannelResearchTab(QWidget):
         self.btn_analyze_channel.setEnabled(enabled)
         self.btn_apply_filters.setEnabled(enabled)
         self.btn_export_channel_videos.setEnabled(enabled and self.table_channel_videos.rowCount() > 0)
+        self._update_downloader_push_buttons()

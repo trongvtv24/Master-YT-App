@@ -402,10 +402,10 @@ class DownloadCommentsThread(QThread):
                         def warning(self, msg): pass
                         def error(self, msg): self.error_signal.emit(msg.strip())
                     
-                    logger = YtDlpLogger()
-                    logger.status_updated = self.status_updated
-                    logger.error_signal = self.error_signal
-                    ydl_opts['logger'] = logger
+                    ytdlp_logger = YtDlpLogger()
+                    ytdlp_logger.status_updated = self.status_updated
+                    ytdlp_logger.error_signal = self.error_signal
+                    ydl_opts['logger'] = ytdlp_logger
 
                     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                         info = ydl.extract_info(url_item, download=False, process=True)
@@ -509,7 +509,9 @@ class DownloadSubtitlesThread(QThread):
             processed_content = re.sub(r'^(WEBVTT[^\n]*\n+)([^\n]*Kind:[^\n]*\n)?([^\n]*Language:[^\n]*\n)?\n*', '', raw_content, flags=re.MULTILINE)
             if not processed_content.strip() and raw_content.startswith("WEBVTT"):
                  processed_content = re.sub(r'^WEBVTT[^\n]*\n*', '', raw_content, flags=re.MULTILINE)
-            processed_content = re.sub(r'^\s*\d*\s*\n?\d{2}:\d{2}:\d{2}[.,]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[.,]\d{3}.*\n', '', processed_content, flags=re.MULTILINE)
+            timestamp_pattern = r'(?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3}'
+            cue_timing_line = rf'^\s*\d*\s*\n?{timestamp_pattern}\s*-->\s*{timestamp_pattern}.*(?:\n|$)'
+            processed_content = re.sub(cue_timing_line, '', processed_content, flags=re.MULTILINE)
             processed_content = re.sub(r'^\s*\d+\s*\n', '', processed_content, flags=re.MULTILINE)
             processed_content = re.sub(r'<[^>]*>', '', processed_content)
 
@@ -518,7 +520,7 @@ class DownloadSubtitlesThread(QThread):
             previous_distinct_line = object()
             for current_line_text in lines:
                 if not current_line_text: continue
-                if re.fullmatch(r'\d{2}:\d{2}:\d{2}[.,]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[.,]\d{3}.*', current_line_text): continue
+                if re.fullmatch(rf'{timestamp_pattern}\s*-->\s*{timestamp_pattern}.*', current_line_text): continue
                 if re.fullmatch(r'\d+', current_line_text) and len(final_lines) > 0 and not final_lines[-1]: continue
 
                 if current_line_text != previous_distinct_line:

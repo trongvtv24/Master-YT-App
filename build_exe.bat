@@ -7,7 +7,7 @@ echo ====================================================
 echo.
 
 echo 1. Kiem tra thu vien can thiet...
-pip install pyinstaller cryptography google-generativeai sqlite-utils yt-dlp PyQt6 google-api-python-client pandas openpyxl
+pip install pyinstaller cryptography google-generativeai sqlite-utils yt-dlp PyQt6 google-api-python-client requests isodate pandas openpyxl
 
 echo.
 echo 2. Bat dau build EXE...

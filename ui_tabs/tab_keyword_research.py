@@ -27,6 +27,17 @@ from utils import format_date_dd_mm_yyyy, convert_iso_duration, format_int_with_
 from services.api_manager import APIKeyManager, YouTubeService
 from googleapiclient.errors import HttpError
 
+
+def _dedupe_preserve_order(values):
+    seen = set()
+    unique_values = []
+    for value in values:
+        if value and value not in seen:
+            seen.add(value)
+            unique_values.append(value)
+    return unique_values
+
+
 class SearchVideosThread(QThread):
     videos_fetched = pyqtSignal(list)
     error_occurred = pyqtSignal(str)
@@ -99,7 +110,7 @@ class SearchVideosThread(QThread):
 
                 # Use the wrapper's search_videos which expects kwargs that match list() arguments
                 # Note: 'q' is already in search_params, so we pass **search_params
-                search_response = youtube_service_wrapper.search_videos(**search_params)
+                search_response = youtube_service_wrapper.search_videos(use_cache=False, **search_params)
                 if self.isInterruptionRequested(): return
 
                 current_page_ids = []
@@ -124,6 +135,9 @@ class SearchVideosThread(QThread):
                 self.progress_updated.emit(100, "Không tìm thấy video nào khớp với tiêu chí.")
                 return
 
+            all_video_ids = _dedupe_preserve_order(all_video_ids)
+            all_channel_ids = _dedupe_preserve_order(all_channel_ids)
+
             self.progress_updated.emit(30, f"Đã tìm thấy {len(all_video_ids)} ID video. Đang lấy chi tiết...")
 
             channel_details = {}
@@ -132,13 +146,15 @@ class SearchVideosThread(QThread):
                 chunk_ids = all_channel_ids[i:i+50]
                 channels_response = youtube_service_wrapper.get_channel_details(
                     part='snippet,statistics',
-                    id=','.join(chunk_ids)
+                    id=','.join(chunk_ids),
+                    use_cache=False
                 )
                 for channel in channels_response.get('items', []):
                     stats = channel.get('statistics', {})
                     channel_details[channel['id']] = {
                         'title': channel['snippet']['title'],
                         'subscriber_count': stats.get('subscriberCount'),
+                        'subscriber_count_estimated': stats.get('subscriberCount') is not None,
                         'video_count': stats.get('videoCount'),
                         'view_count': stats.get('viewCount')
                     }
@@ -152,7 +168,8 @@ class SearchVideosThread(QThread):
                 # Let's assume we update wrapper.
                 videos_response = youtube_service_wrapper.get_video_details(
                     part='snippet,statistics,contentDetails',
-                    id=','.join(chunk_ids)
+                    id=','.join(chunk_ids),
+                    use_cache=False
                 )
                 video_details_list.extend(videos_response.get('items', []))
                 details_progress = 30 + int(60 * (len(video_details_list) / len(all_video_ids)))
@@ -197,6 +214,7 @@ class SearchVideosThread(QThread):
                 channel_info = channel_details.get(channel_id, {
                     'title': 'N/A',
                     'subscriber_count': None,
+                    'subscriber_count_estimated': False,
                     'video_count': None,
                     'view_count': None
                 })
@@ -214,6 +232,7 @@ class SearchVideosThread(QThread):
                     'channel_title': channel_info['title'],
                     'channel_url': f"https://www.youtube.com/channel/{channel_id}" if channel_id else 'N/A',
                     'subscriber_count': channel_info['subscriber_count'],
+                    'subscriber_count_estimated': channel_info.get('subscriber_count_estimated', False),
                     'video_count': channel_info['video_count'],
                     'channel_view_count': channel_info['view_count']
                 })
@@ -300,7 +319,7 @@ class SearchChannelsThread(QThread):
                 }
                 if self.region_code: search_params['regionCode'] = self.region_code
 
-                search_response = youtube_service_wrapper.search_videos(self.keyword, **search_params)
+                search_response = youtube_service_wrapper.search_videos(use_cache=False, **search_params)
                 if self.isInterruptionRequested(): return
 
                 current_page_ids = [item['id']['channelId'] for item in search_response.get('items', []) if item.get('id', {}).get('kind') == 'youtube#channel']
@@ -320,6 +339,8 @@ class SearchChannelsThread(QThread):
                 self.progress_updated.emit(100, "Không tìm thấy kênh nào khớp.")
                 return
 
+            all_channel_ids = _dedupe_preserve_order(all_channel_ids)
+
             self.progress_updated.emit(50, f"Đã tìm thấy {len(all_channel_ids)} kênh. Đang lấy chi tiết...")
             
             final_results = []
@@ -327,13 +348,18 @@ class SearchChannelsThread(QThread):
                 if self.isInterruptionRequested(): return
                 chunk_ids = all_channel_ids[i:i+50]
                 
-                channels_response = youtube_service_wrapper.get_channel_details(chunk_ids)
+                channels_response = youtube_service_wrapper.get_channel_details(
+                    part='snippet,statistics',
+                    id=','.join(chunk_ids),
+                    use_cache=False
+                )
                 
                 for channel_data in channels_response.get('items', []):
                     snippet = channel_data.get('snippet', {})
                     stats = channel_data.get('statistics', {})
                     
-                    subs_count = int(stats.get('subscriberCount', 0)) if stats.get('hiddenSubscriberCount') is False else -1
+                    hidden_subscribers = stats.get('hiddenSubscriberCount') is True
+                    subs_count = -1 if hidden_subscribers else int(stats.get('subscriberCount', 0))
                     video_count = int(stats.get('videoCount', 0))
                     
                     if self.max_subscribers is not None and subs_count > self.max_subscribers and subs_count != -1:
@@ -347,6 +373,7 @@ class SearchChannelsThread(QThread):
                         'description': snippet.get('description', ''),
                         'url': f"https://www.youtube.com/channel/{channel_data['id']}",
                         'subscriber_count': subs_count,
+                        'subscriber_count_estimated': subs_count != -1,
                         'video_count': video_count,
                         'view_count': int(stats.get('viewCount', 0)),
                         'published_at': snippet.get('publishedAt', 'N/A')
@@ -387,6 +414,7 @@ class KeywordResearchTab(QWidget):
         self.main_window = main_window
         self.search_thread = None
         self.videos_data = [] 
+        self.current_results_type = None
         self.excluded_categories = []
         self.exclude_category_checkboxes = [] 
         
@@ -424,6 +452,7 @@ class KeywordResearchTab(QWidget):
         self.combo_search_type = QComboBox()
         self.combo_search_type.addItems(["Video", "Kênh"])
         self.combo_search_type.currentIndexChanged.connect(self._toggle_filter_widgets)
+        self.combo_search_type.currentIndexChanged.connect(self._update_quota_estimate)
         main_input_grid.addWidget(self.combo_search_type, 1, 1)
         main_input_grid.addWidget(QLabel("Quốc gia:"), 1, 2)
         self.combo_region = QComboBox()
@@ -435,6 +464,20 @@ class KeywordResearchTab(QWidget):
         main_input_grid.addWidget(self.combo_order, 1, 5, 1, 2)
 
         # Hàng 2
+        main_input_grid.addWidget(QLabel("Số kết quả tối đa:"), 2, 0)
+        self.spin_max_results = QSpinBox()
+        self.spin_max_results.setRange(50, 500)
+        self.spin_max_results.setSingleStep(50)
+        self.spin_max_results.setValue(100)
+        self.spin_max_results.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.PlusMinus)
+        self.spin_max_results.valueChanged.connect(self._update_quota_estimate)
+        main_input_grid.addWidget(self.spin_max_results, 2, 1)
+
+        self.lbl_quota_estimate = QLabel()
+        self.lbl_quota_estimate.setWordWrap(True)
+        main_input_grid.addWidget(self.lbl_quota_estimate, 2, 2, 1, 5)
+
+        # Hàng 3
         self.video_filters_widget = QWidget()
         video_filters_layout = QHBoxLayout(self.video_filters_widget)
         video_filters_layout.setContentsMargins(0, 0, 0, 0)
@@ -485,8 +528,8 @@ class KeywordResearchTab(QWidget):
         channel_filters_layout.addWidget(self.spin_max_videos_channel)
         channel_filters_layout.addStretch()
 
-        main_input_grid.addWidget(self.video_filters_widget, 2, 0, 1, 7)
-        main_input_grid.addWidget(self.channel_filters_widget, 2, 0, 1, 7)
+        main_input_grid.addWidget(self.video_filters_widget, 3, 0, 1, 7)
+        main_input_grid.addWidget(self.channel_filters_widget, 3, 0, 1, 7)
 
         main_input_grid.setColumnStretch(1, 1)
         main_input_grid.setColumnStretch(3, 1)
@@ -542,19 +585,50 @@ class KeywordResearchTab(QWidget):
         self.table_videos.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table_videos.customContextMenuRequested.connect(self._video_table_context_menu)
         results_layout.addWidget(self.table_videos)
+        downloader_actions_layout = QHBoxLayout()
+        downloader_actions_layout.addStretch()
+        self.btn_send_selected_to_downloader = QPushButton("Gửi URL đã chọn sang Tab 4")
+        self.btn_send_selected_to_downloader.clicked.connect(self._send_selected_video_urls_to_downloader)
+        self.btn_send_selected_to_downloader.setEnabled(False)
+        downloader_actions_layout.addWidget(self.btn_send_selected_to_downloader)
+        self.btn_send_all_to_downloader = QPushButton("Gửi toàn bộ URL sang Tab 4")
+        self.btn_send_all_to_downloader.clicked.connect(self._send_all_video_urls_to_downloader)
+        self.btn_send_all_to_downloader.setEnabled(False)
+        downloader_actions_layout.addWidget(self.btn_send_all_to_downloader)
         self.btn_export_videos = QPushButton("Xuất kết quả ra Excel")
         self.btn_export_videos.clicked.connect(self._export_videos_to_excel)
         self.btn_export_videos.setEnabled(False)
-        results_layout.addWidget(self.btn_export_videos, alignment=Qt.AlignmentFlag.AlignRight)
+        downloader_actions_layout.addWidget(self.btn_export_videos)
+        results_layout.addLayout(downloader_actions_layout)
         results_group.setLayout(results_layout)
         layout.addWidget(results_group)
 
         self._toggle_filter_widgets()
+        self._update_quota_estimate()
 
     def _toggle_duration_input(self, checked):
         self.spin_min_duration.setEnabled(not checked)
         if checked:
             self.spin_min_duration.setValue(0)
+
+    def _get_requested_max_results(self):
+        return self.spin_max_results.value()
+
+    def _estimated_search_quota_units(self, max_results, search_type):
+        page_count = max(1, (max_results + 49) // 50)
+        detail_calls = page_count * 2 if search_type == "Video" else page_count
+        return page_count * 100 + detail_calls
+
+    def _update_quota_estimate(self):
+        if not hasattr(self, "lbl_quota_estimate"):
+            return
+        max_results = self._get_requested_max_results()
+        search_type = self.combo_search_type.currentText()
+        estimated_units = self._estimated_search_quota_units(max_results, search_type)
+        self.lbl_quota_estimate.setText(
+            f"Ước tính quota: khoảng {estimated_units} units. "
+            "Kết quả là mẫu từ YouTube Search API, không phải toàn bộ YouTube."
+        )
 
     def _load_excluded_categories(self):
         settings = QSettings("YouTubeResearchTool", "KeywordResearchTab")
@@ -641,12 +715,13 @@ class KeywordResearchTab(QWidget):
             self.table_videos.setRowCount(0)
             self.btn_export_videos.setEnabled(False)
             self.filter_group.setVisible(False)
+        self._update_downloader_push_buttons()
 
     def _setup_video_table_headers(self):
         self.table_videos.setColumnCount(14)
         self.table_videos.setHorizontalHeaderLabels([
             "Tiêu đề", "URL Video", "Lượt xem", "Bình luận", "Ngày tải lên",
-            "Thời lượng", "Tên kênh", "URL Kênh", "Số Sub của Kênh", "Số video của Kênh",
+            "Thời lượng", "Tên kênh", "URL Kênh", "Số Sub của Kênh (ước tính)", "Số video của Kênh",
             "Số lượt Xem toàn kênh", "Danh mục", "Thẻ (Tags)", "Hành động"
         ])
         header = self.table_videos.horizontalHeader()
@@ -659,7 +734,7 @@ class KeywordResearchTab(QWidget):
         self.table_videos.setColumnWidth(13, 80)
     
     def _setup_channel_table_headers(self):
-        headers = ["Tên kênh", "URL Kênh", "Số Sub", "Số Video", "Tổng lượt xem", "Ngày tạo", "Mô tả"]
+        headers = ["Tên kênh", "URL Kênh", "Số Sub (ước tính)", "Số Video", "Tổng lượt xem", "Ngày tạo", "Mô tả"]
         self.table_videos.setColumnCount(len(headers))
         self.table_videos.setHorizontalHeaderLabels(headers)
         header = self.table_videos.horizontalHeader()
@@ -692,10 +767,11 @@ class KeywordResearchTab(QWidget):
     def _start_search_videos(self):
         region_name = self.combo_region.currentText()
         region_data = YOUTUBE_REGION_LANGUAGE_MAP.get(region_name, {})
-        region_code = region_data.get("code")
-        language_code = region_data.get("lang")
+        region_code = region_data.get("region_code")
+        languages = region_data.get("languages") or []
+        language_code = languages[0] if languages else None
 
-        max_results = 500
+        max_results = self._get_requested_max_results()
         order = ORDER_OPTIONS_MAP[self.combo_order.currentText()]
         category_text = self.combo_category.currentText()
         video_category_id = self.main_window.video_categories.get(category_text)
@@ -717,11 +793,10 @@ class KeywordResearchTab(QWidget):
 
         self.table_videos.setRowCount(0)
         self.videos_data = []
+        self.current_results_type = None
         self.btn_export_videos.setEnabled(False)
         self.filter_group.setVisible(False)
 
-        self.main_window.is_operation_running = True
-        self.main_window.update_button_states()
         self.main_window.show_progress_dialog(f"Đang tìm video: {self.txt_keyword.text().strip()}...", 0)
 
         if self.search_thread and self.search_thread.isRunning():
@@ -747,14 +822,15 @@ class KeywordResearchTab(QWidget):
         self.search_thread.error_occurred.connect(self.main_window.on_api_error_common_slot)
         self.search_thread.progress_updated.connect(self.main_window.update_progress_dialog)
         self.search_thread.finished.connect(self.main_window.on_worker_thread_finished)
+        self.main_window.worker_started(self.search_thread, "Tìm kiếm video")
         self.search_thread.start()
 
     def _start_search_channels(self):
         region_name = self.combo_region.currentText()
         region_data = YOUTUBE_REGION_LANGUAGE_MAP.get(region_name, {})
-        region_code = region_data.get("code")
+        region_code = region_data.get("region_code")
 
-        max_results = 500
+        max_results = self._get_requested_max_results()
         order = ORDER_OPTIONS_MAP[self.combo_order.currentText()]
 
         max_subs = self.spin_max_subs.value()
@@ -765,11 +841,10 @@ class KeywordResearchTab(QWidget):
 
         self.table_videos.setRowCount(0)
         self.videos_data = []
+        self.current_results_type = None
         self.btn_export_videos.setEnabled(False)
         self.filter_group.setVisible(False) 
 
-        self.main_window.is_operation_running = True
-        self.main_window.update_button_states()
         self.main_window.show_progress_dialog(f"Đang tìm kênh: {self.txt_keyword.text().strip()}...", 0)
 
         if self.search_thread and self.search_thread.isRunning():
@@ -790,10 +865,12 @@ class KeywordResearchTab(QWidget):
         self.search_thread.error_occurred.connect(self.main_window.on_api_error_common_slot)
         self.search_thread.progress_updated.connect(self.main_window.update_progress_dialog)
         self.search_thread.finished.connect(self.main_window.on_worker_thread_finished)
+        self.main_window.worker_started(self.search_thread, "Tìm kiếm kênh")
         self.search_thread.start()
 
     def _on_videos_fetched(self, videos_list):
         self.videos_data = videos_list
+        self.current_results_type = "Video"
         self.main_window.hide_progress_dialog()
         
         if not videos_list:
@@ -805,13 +882,18 @@ class KeywordResearchTab(QWidget):
 
         self._populate_video_table(videos_list)
         
-        self.main_window.statusBar().showMessage(f"Đã tải {len(videos_list)} video.", 5000)
-        QMessageBox.information(self.main_window, "Hoàn tất", f"Đã tìm thấy và hiển thị {len(videos_list)} video.")
+        self.main_window.statusBar().showMessage(f"Đã tải {len(videos_list)} video realtime từ mẫu Search API.", 5000)
+        QMessageBox.information(
+            self.main_window,
+            "Hoàn tất",
+            f"Đã tìm thấy và hiển thị {len(videos_list)} video từ mẫu kết quả YouTube Search API."
+        )
         self.btn_export_videos.setEnabled(True)
         self.filter_group.setVisible(True)
 
     def _on_channels_fetched(self, channels_list):
         self.videos_data = channels_list
+        self.current_results_type = "Kênh"
         self.main_window.hide_progress_dialog()
 
         if not channels_list:
@@ -822,8 +904,12 @@ class KeywordResearchTab(QWidget):
         
         self._populate_channel_table(channels_list)
 
-        self.main_window.statusBar().showMessage(f"Đã tải {len(channels_list)} kênh.", 5000)
-        QMessageBox.information(self.main_window, "Hoàn tất", f"Đã tìm thấy và hiển thị {len(channels_list)} kênh.")
+        self.main_window.statusBar().showMessage(f"Đã tải {len(channels_list)} kênh realtime từ mẫu Search API.", 5000)
+        QMessageBox.information(
+            self.main_window,
+            "Hoàn tất",
+            f"Đã tìm thấy và hiển thị {len(channels_list)} kênh từ mẫu kết quả YouTube Search API."
+        )
         self.btn_export_videos.setEnabled(True)
         self.filter_group.setVisible(True)
 
@@ -890,7 +976,7 @@ class KeywordResearchTab(QWidget):
             sub_display = format_int_with_separator(sub_val) if sub_val != -1 else "N/A"
             sub_item.setData(Qt.ItemDataRole.DisplayRole, sub_display)
             sub_item.setData(Qt.ItemDataRole.UserRole, sub_val)
-            sub_item.setToolTip("Tổng số người đăng ký của kênh")
+            sub_item.setToolTip("Số subscriber do YouTube Data API trả về; YouTube làm tròn số này theo chính sách hiển thị.")
             sub_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.table_videos.setItem(r_idx, 8, sub_item)
 
@@ -926,6 +1012,7 @@ class KeywordResearchTab(QWidget):
 
         self.table_videos.resizeRowsToContents()
         self.table_videos.setSortingEnabled(True)
+        self._update_downloader_push_buttons()
 
     def _populate_channel_table(self, channels_list):
         self._setup_channel_table_headers()
@@ -945,6 +1032,7 @@ class KeywordResearchTab(QWidget):
             sub_display = format_int_with_separator(sub_val) if sub_val != -1 else "Bị ẩn"
             sub_item.setData(Qt.ItemDataRole.DisplayRole, sub_display)
             sub_item.setData(Qt.ItemDataRole.UserRole, sub_val)
+            sub_item.setToolTip("Số subscriber do YouTube Data API trả về; YouTube làm tròn số này theo chính sách hiển thị.")
             sub_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.table_videos.setItem(r_idx, 2, sub_item)
 
@@ -969,6 +1057,7 @@ class KeywordResearchTab(QWidget):
 
         self.table_videos.resizeRowsToContents()
         self.table_videos.setSortingEnabled(True)
+        self._update_downloader_push_buttons()
 
     def _apply_results_filter(self):
         if not self.videos_data:
@@ -1040,6 +1129,51 @@ class KeywordResearchTab(QWidget):
         else:
             self._populate_channel_table(self.videos_data)
         self.main_window.statusBar().showMessage("Đã xóa bộ lọc.", 3000)
+
+    def _collect_displayed_video_urls(self):
+        if self.current_results_type != "Video":
+            return []
+        return self._collect_video_urls_from_rows(range(self.table_videos.rowCount()))
+
+    def _collect_selected_video_urls(self):
+        if self.current_results_type != "Video":
+            return []
+        selection = self.table_videos.selectionModel()
+        rows = sorted({index.row() for index in selection.selectedRows()}) if selection else []
+        return self._collect_video_urls_from_rows(rows)
+
+    def _collect_video_urls_from_rows(self, rows):
+        urls = []
+        for row in rows:
+            item = self.table_videos.item(row, 1)
+            if item:
+                url = item.text().strip()
+                if url.startswith("http://") or url.startswith("https://"):
+                    urls.append(url)
+        return list(dict.fromkeys(urls))
+
+    def _update_downloader_push_buttons(self):
+        can_send = (
+            self.current_results_type == "Video"
+            and self.table_videos.rowCount() > 0
+            and not self.main_window.is_operation_running
+        )
+        self.btn_send_selected_to_downloader.setEnabled(can_send)
+        self.btn_send_all_to_downloader.setEnabled(can_send)
+
+    def _send_selected_video_urls_to_downloader(self):
+        urls = self._collect_selected_video_urls()
+        if not urls:
+            QMessageBox.information(self.main_window, "Không có URL", "Vui lòng chọn ít nhất một URL video.")
+            return
+        self.main_window.send_urls_to_downloader(urls, "Tab 2")
+
+    def _send_all_video_urls_to_downloader(self):
+        urls = self._collect_displayed_video_urls()
+        if not urls:
+            QMessageBox.information(self.main_window, "Không có URL", "Không có URL video nào để gửi.")
+            return
+        self.main_window.send_urls_to_downloader(urls, "Tab 2")
 
     def _video_table_context_menu(self, pos):
         selected_item = self.table_videos.itemAt(pos)
@@ -1203,3 +1337,4 @@ class KeywordResearchTab(QWidget):
         self.btn_search.setEnabled(enabled)
         has_data = self.table_videos.rowCount() > 0
         self.btn_export_videos.setEnabled(enabled and has_data)
+        self._update_downloader_push_buttons()
